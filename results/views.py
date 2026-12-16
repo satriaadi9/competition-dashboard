@@ -173,7 +173,7 @@ class MemberForm(forms.Form):
 
     def clean_nim(self):
         nim = self.cleaned_data["nim"].strip().replace(" ", "")
-        if nim and not (nim.isdigit() and len(nim) == 13):
+        if nim and not (nim.isdecimal() and len(nim) == 13):
             raise forms.ValidationError("A NIM has 13 digits.")
         return nim
 

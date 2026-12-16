@@ -52,6 +52,14 @@ A backup is saved to `backups/` before every import, and the newest 30 are kept.
 
 Backups hold student data. Keep this folder private.
 
+## Security
+
+- Google login only, for people on the **Users** list. No passwords are stored and nobody can register.
+- People are signed out after 2 hours without activity (with a warning), and after 7 days in any case. Changing someone's email or switching off "Can sign in" ends their sessions at once. Signing out can include all devices.
+- **Log** shows every sign-in, sign-out, refused login, import, export and change.
+- Excel files that unpack to more than 100 MB, or whose sheets reach far beyond the data, are refused.
+- `SecurityTest` in `tests/test_access.py` tries SQL injection, script injection, forged requests and redirects on every page.
+
 ## Server
 
 The live app is at https://competition.sift-uc.id. It runs in `~/competition-app` on the server, behind Nginx Proxy Manager. `compose.server.yml` joins the `proxy-network` Docker network under the name `competition-app` and opens no port on the host.

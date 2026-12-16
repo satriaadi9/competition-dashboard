@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_not_required
 from django.core import signing
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
@@ -38,8 +38,12 @@ def local_login(request, token):
     if not user or str(user.last_login) != last_login:
         raise Http404
     login(request, user, backend=settings.AUTHENTICATION_BACKENDS[0])
-    audit(user, "login with local link")
     return redirect("overview")
+
+
+def keep_session(request):
+    """Called by "Stay signed in". Any request renews the session, so there is nothing to do."""
+    return HttpResponse(status=204)
 
 
 class UserForm(forms.ModelForm):
@@ -82,6 +86,8 @@ class UserForm(forms.ModelForm):
         elif "email" in self.changed_data:
             # The old Google account must not keep access under the new email.
             self.instance.socialaccount_set.all().delete()
+        if not new and ("email" in self.changed_data or not self.instance.is_active):
+            self.instance.set_unusable_password()  # ends every open session
         user = super().save()
         user.scopes.all().delete()
         if user.role == User.Role.VIEWER:

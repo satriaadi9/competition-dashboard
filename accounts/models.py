@@ -36,6 +36,11 @@ class User(AbstractBaseUser):
     def is_superadmin(self):
         return self.role == self.Role.SUPERADMIN
 
+    def end_sessions(self):
+        """Sign this person out everywhere: sessions are tied to the (unusable) password value."""
+        self.set_unusable_password()
+        self.save(update_fields=["password"])
+
     def scope_labels(self):
         return [str(s.program or s.faculty) for s in self.scopes.all()]
 

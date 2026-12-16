@@ -79,7 +79,7 @@ class Row:
     @property
     def batch(self):
         """Student batch from digits 7-8 of the NIM: 0306012310001 is batch 2023."""
-        return f"20{self.nim[6:8]}" if len(self.nim) == 13 and self.nim.isdigit() else "Unknown"
+        return f"20{self.nim[6:8]}" if len(self.nim) == 13 and self.nim.isdecimal() else "Unknown"
 
 
 _SHARED = ("scope", "represent", "category", "form", "field", "periode")

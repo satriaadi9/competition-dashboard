@@ -154,7 +154,7 @@ class FilterBar:
         chosen = get.get("year", "all" if default_all else "")
         year = None
         if chosen != "all":
-            year = int(chosen) if chosen.isdigit() and int(chosen) in self.years else next(iter(self.years), None)
+            year = int(chosen) if chosen.isdecimal() and int(chosen) in self.years else next(iter(self.years), None)
         span = get.get("span", "full")
         start = end = None
         if year:
@@ -179,7 +179,7 @@ class FilterBar:
         unit = get.get("unit", "")
         kind, _, number = unit.partition("-")
         program = faculty = None
-        if number.isdigit():
+        if number.isdecimal():
             if kind == "p" and any(p.pk == int(number) for p in self.programs):
                 program = int(number)
             if kind == "f" and any(p.faculty_id == int(number) for p in self.programs):

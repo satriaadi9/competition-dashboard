@@ -1,4 +1,8 @@
-from django.urls import include, path
+from allauth.account import views as allauth_account
+from allauth.socialaccount import views as allauth_social
+from allauth.socialaccount.providers.google import views as google
+from django.urls import path
+from django.views.generic import RedirectView
 
 from accounts import views as accounts
 from analytics import views as analytics
@@ -44,5 +48,16 @@ urlpatterns = [
     path("view-as/stop/", accounts.stop_view_as, name="stop_view_as"),
     path("log/", accounts.audit_log, name="audit_log"),
     path("local-login/<str:token>/", accounts.local_login, name="local_login"),
-    path("accounts/", include("allauth.urls")),
+    path("session/keep/", accounts.keep_session, name="keep_session"),
+    # Only the parts of allauth that Google login needs.
+    path("accounts/login/", allauth_account.login, name="account_login"),
+    path("accounts/logout/", allauth_account.logout, name="account_logout"),
+    path("accounts/google/login/", google.oauth2_login, name="google_login"),
+    path("accounts/google/login/callback/", google.oauth2_callback, name="google_callback"),
+    path("accounts/login/cancelled/", allauth_social.login_cancelled, name="socialaccount_login_cancelled"),
+    path("accounts/login/error/", allauth_social.login_error, name="socialaccount_login_error"),
+    # allauth looks these names up; there is nothing to see there.
+    path("accounts/inactive/", RedirectView.as_view(pattern_name="overview"), name="account_inactive"),
+    path("accounts/signup/", RedirectView.as_view(pattern_name="overview"), name="socialaccount_signup"),
+    path("accounts/connections/", RedirectView.as_view(pattern_name="overview"), name="socialaccount_connections"),
 ]

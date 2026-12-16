@@ -17,6 +17,8 @@ services:
   web:
     build: .
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     env_file: .env
     environment:
       DATABASE_HOST: db

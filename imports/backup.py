@@ -28,6 +28,7 @@ def make_backup():
     except (OSError, subprocess.SubprocessError) as error:
         path.unlink(missing_ok=True)
         raise BackupError(getattr(error, "stderr", "") or str(error)) from error
+    path.chmod(0o600)  # student data: readable by the app's own user only
     for old in sorted(folder.glob("competition-*.dump"))[:-KEEP]:
         old.unlink(missing_ok=True)
     return path

@@ -10,7 +10,7 @@
 <script src="{% static 'vendor/echarts.min.js' %}" defer></script>
 <script src="{% static 'js/app.js' %}" defer></script>
 </head>
-<body>
+<body data-idle="{{ idle_seconds }}" data-keep="{% url 'keep_session' %}">
 {% if viewing_as %}
 <div class="banner">You see what <b>{{ viewing_as.email }}</b> sees.
 <form class="inline" method="post" action="{% url 'stop_view_as' %}">{% csrf_token %}<button>Back to my view</button></form></div>
@@ -30,12 +30,25 @@
 {% endif %}
 {% endwith %}
 <div class="who">{{ request.user.email|breakable }}
-<form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button class="linkish">Sign out</button></form></div>
+<br><a href="{% url 'account_logout' %}" data-open="signout">Sign out</a></div>
 </aside>
 <main>
 {% if messages %}<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
 {% block content %}{% endblock %}
 </main>
 </div>
+<dialog id="signout" aria-labelledby="signout-title">
+<h2 id="signout-title">Sign out?</h2>
+<p>You need your Google account to come back in.</p>
+<p class="muted small">This does not sign you out of Google itself. On a shared computer, sign out of Google too.</p>
+<form method="post" action="{% url 'account_logout' %}">{% csrf_token %}
+<label class="check"><input type="checkbox" name="everywhere" value="1"> Sign out on all my devices</label>
+<div class="actions"><button class="primary" autofocus>Sign out</button><button type="button" data-close>Cancel</button></div></form>
+</dialog>
+<dialog id="idle" aria-labelledby="idle-title">
+<h2 id="idle-title">Are you still there?</h2>
+<p>You will be signed out in less than 2 minutes. Anything you have not saved will be lost.</p>
+<div class="actions"><button type="button" class="primary" data-stay autofocus>Stay signed in</button></div>
+</dialog>
 </body>
 </html>

@@ -86,7 +86,7 @@ def column_delete(request, pk):
 @require_POST
 @superadmin_required
 def supervisor_toggle(request):
-    supervisor = get_object_or_404(Supervisor, pk=request.POST.get("supervisor") or 0)
+    supervisor = get_object_or_404(Supervisor, pk=number if (number := request.POST.get("supervisor", "")).isdecimal() else 0)
     supervisor.is_administrative = not supervisor.is_administrative
     supervisor.save(update_fields=["is_administrative"])
     audit(request.user, "administrative supervisor", supervisor.name, "on" if supervisor.is_administrative else "off")
@@ -110,7 +110,7 @@ class SemesterForm(forms.ModelForm):
 def settings_page(request):
     years = Coverage().years()
     chosen = request.GET.get("year", "")
-    year = int(chosen) if chosen.isdigit() and int(chosen) in years else next(iter(years), None)
+    year = int(chosen) if chosen.isdecimal() and int(chosen) in years else next(iter(years), None)
     programs = list(Program.objects.select_related("faculty"))
     form = RuleForm(request.POST if request.POST.get("part") == "rules" else None, instance=RuleSettings.load())
     part = request.POST.get("part")
@@ -135,7 +135,7 @@ def settings_page(request):
         if request.POST.get("part") == "students" and year:
             for p in programs:
                 typed = request.POST.get(f"count-{p.pk}", "").strip()
-                if typed.isdigit() and int(typed) > 0:
+                if typed.isdecimal() and int(typed) > 0:
                     ActiveStudents.objects.update_or_create(program=p, year=year, defaults={"count": int(typed)})
                 else:
                     ActiveStudents.objects.filter(program=p, year=year).delete()

@@ -1,9 +1,29 @@
+import time
 from functools import wraps
 
 from django.conf import settings
+from django.contrib.auth import logout
+from django.contrib.auth.signals import user_logged_in, user_logged_out
 from django.core.exceptions import PermissionDenied
+from django.dispatch import receiver
 
-from .models import User
+from .models import User, audit
+
+
+@receiver(user_logged_in)
+def signed_in(request, user, **kwargs):
+    request.session["since"] = int(time.time())
+    here = request.resolver_match.url_name if request.resolver_match else ""
+    audit(user, "sign in", detail="with a local link" if here == "local_login" else "")
+
+
+@receiver(user_logged_out)
+def signed_out(request, user, **kwargs):
+    if user:
+        everywhere = bool(request.POST.get("everywhere"))
+        if everywhere:
+            user.end_sessions()
+        audit(user, "sign out", detail="on all devices" if everywhere else "")
 
 
 class ViewerMiddleware:
@@ -13,6 +33,8 @@ class ViewerMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if request.user.is_authenticated and time.time() - request.session.get("since", 0) > settings.SESSION_MAX_AGE:
+            logout(request)
         request.viewer = request.user
         request.viewing_as = None
         if request.user.is_authenticated and request.user.is_superadmin:
@@ -44,6 +66,7 @@ def viewer_context(request):
         "nav_pages": NAV_PAGES,
         "nav_admin": NAV_ADMIN,
         "google_ready": settings.GOOGLE_READY,
+        "idle_seconds": settings.SESSION_COOKIE_AGE,
     }
 
 

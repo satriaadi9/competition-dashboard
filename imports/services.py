@@ -12,7 +12,7 @@ from accounts.models import audit
 from .mapping import LABELS, load_mapping, norm_header
 from .merge import Merger, diff_states
 from .models import ImportBatch, ImportSheet, SourceRow
-from .reader import period_from_filename, read_workbook
+from .reader import TooLarge, period_from_filename, read_workbook
 from .rebuild import rebuild
 
 
@@ -31,6 +31,8 @@ def stage_file(upload, user):
     ImportBatch.objects.filter(sha256=digest, status=ImportBatch.Status.DRAFT).delete()
     try:
         sheets = read_workbook(upload, load_mapping())
+    except TooLarge as error:
+        raise ImportProblem(f"{upload.name}: too large, {error}.") from error
     except (zipfile.BadZipFile, KeyError, ValueError, OSError) as error:
         raise ImportProblem(f"{upload.name}: not a readable .xlsx file.") from error
     if not any(s.rows for s in sheets):

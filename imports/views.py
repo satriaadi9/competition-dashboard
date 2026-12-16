@@ -119,4 +119,4 @@ def column_map(request):
         audit(request.user, "map column", header, LABELS.get(field, "keep as extra"))
         messages.success(request, f"Column “{header}” saved.")
     batch = request.POST.get("batch", "")
-    return redirect("import_detail", pk=batch) if batch.isdigit() else redirect("mappings")
+    return redirect("import_detail", pk=batch) if batch.isdecimal() else redirect("mappings")

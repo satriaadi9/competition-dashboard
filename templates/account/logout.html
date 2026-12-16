@@ -1,0 +1,10 @@
+{% extends "bare.html" %}
+{% block title %}Sign out | UC competitions{% endblock %}
+{% block content %}
+<h1>Sign out?</h1>
+<p>You need your Google account to come back in.</p>
+<p class="muted small">This does not sign you out of Google itself. On a shared computer, sign out of Google too.</p>
+<form method="post" action="{% url 'account_logout' %}">{% csrf_token %}
+<label class="check"><input type="checkbox" name="everywhere" value="1"> Sign out on all my devices</label>
+<div class="actions"><button class="primary">Sign out</button><a class="button" href="{% url 'overview' %}">Cancel</a></div></form>
+{% endblock %}

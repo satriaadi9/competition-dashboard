@@ -2,6 +2,7 @@
 
 import datetime as dt
 import re
+import zipfile
 from dataclasses import dataclass, field
 
 from openpyxl import load_workbook
@@ -11,6 +12,19 @@ from .mapping import map_columns
 
 HEADER_SEARCH_ROWS = 15
 MIN_KNOWN_HEADERS = 3
+MAX_UNPACKED_MB = 100
+MAX_CELLS = 3_000_000
+
+
+class TooLarge(Exception):
+    pass
+
+
+def check_size(path):
+    """An .xlsx is a zip: a small file can unpack to gigabytes and take the server down."""
+    with zipfile.ZipFile(path) as archive:
+        if sum(i.file_size for i in archive.infolist()) > MAX_UNPACKED_MB * 1024 * 1024:
+            raise TooLarge(f"unpacks to more than {MAX_UNPACKED_MB} MB")
 
 MONTHS = {
     "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "mei": 5, "jun": 6, "jul": 7, "aug": 8, "agu": 8,
@@ -65,7 +79,12 @@ def _column_names(header, width):
 
 
 def read_workbook(path, mapping):
+    check_size(path)
     values = load_workbook(path, data_only=True)
+    for ws in values.worksheets:
+        if ws.max_row * ws.max_column > MAX_CELLS:
+            raise TooLarge(f"sheet {ws.title} reaches cell {get_column_letter(ws.max_column)}{ws.max_row}. "
+                           "Delete the empty rows and columns in Excel")  # fmt: skip
     formulas = load_workbook(path, data_only=False)
     sheets = []
     for ws in values.worksheets:

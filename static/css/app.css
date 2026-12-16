@@ -102,12 +102,34 @@ legend { font-weight: 650; padding: 0 8px 0 0; }
 dl.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 20px; margin: 0; }
 dl.facts dt { color: var(--ink-2); }
 dl.facts dd { margin: 0; overflow-wrap: anywhere; }
-.login { max-width: 380px; margin: 16vh auto 0; padding: 0 20px; }
-.login h1 { margin-bottom: 6px; }
+
+.door { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
+.door-art { background: #0f4a96; color: #fff; padding: 36px 40px 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 32px; }
+.door-name { align-self: flex-start; font-size: 22px; line-height: 1.3; font-weight: 650; }
+.door-name span { display: block; font-size: 15px; font-weight: 400; color: #cfe1f8; }
+.door-art svg { width: min(100%, 480px); display: block; }
+.door-art .p1 { fill: #fff; }
+.door-art .p2 { fill: #b6d5f8; }
+.door-art .p3 { fill: #84b9f3; }
+.door-art text { fill: #0f4a96; font-size: 17px; font-weight: 650; text-anchor: middle; }
+.door-form { align-self: center; justify-self: center; width: min(100%, 420px); padding: 32px 24px; }
+.door-form h1 { font-size: 28px; margin-bottom: 8px; }
+.door-form form { margin: 20px 0 14px; }
+.google { width: 100%; min-height: 46px; justify-content: center; gap: 12px; font-size: 15px; font-weight: 600; }
+.check + .actions { margin-top: 18px; }
+
+dialog { border: 1px solid var(--line-strong); border-radius: 6px; padding: 20px 22px; width: min(420px, calc(100vw - 32px)); color: var(--ink); }
+dialog::backdrop { background: rgb(25 25 25 / .45); }
+dialog h2 { font-size: 18px; margin-bottom: 8px; }
+dialog form { margin-top: 14px; }
 .forecast .tile:first-child .value span { font-size: 20px; font-weight: 400; color: var(--ink-2); }
 .htmx-request main { opacity: .6; }
 
 @media screen and (max-width: 900px) {
+  .door { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .door-art { padding: 20px 24px 0; gap: 16px; }
+  .door-art svg { width: 200px; }
+  .door-form { align-self: start; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .side { border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 0; }
   .side nav { display: flex; flex-wrap: wrap; }

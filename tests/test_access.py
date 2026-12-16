@@ -2,6 +2,7 @@
 
 import io
 import tempfile
+import zipfile
 from types import SimpleNamespace
 from unittest import skipUnless
 
@@ -10,8 +11,9 @@ from allauth.socialaccount.models import SocialAccount, SocialLogin
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.backends.db import SessionStore
-from django.test import RequestFactory, TestCase, override_settings
-from django.urls import get_resolver, reverse
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, RequestFactory, TestCase, override_settings
+from django.urls import reverse
 from openpyxl import load_workbook
 
 from accounts.adapter import AllowlistAdapter
@@ -19,6 +21,7 @@ from accounts.models import Scope, User
 from accounts.views import UserForm, make_login_token
 from catalog.models import Faculty, Program
 from imports.models import ImportBatch
+from imports.services import ImportProblem, stage_file
 from results.models import Entry, Proposal, Student
 
 from .base import HAVE_REAL_FILES, REAL_FILES, import_file, real, row, simple, superadmin
@@ -260,8 +263,6 @@ class RolesTest(TestCase):
             self.assertEqual(self.client.get(reverse("local_login", args=[make_login_token(self.viewer)])).status_code, 404)
 
     def test_no_registration(self):
-        names = [str(p.pattern) for p in get_resolver().url_patterns]
-        self.assertIn("accounts/", names)
         response = self.client.post("/accounts/signup/", {"email": "new@example.test"})
         self.assertFalse(User.objects.filter(email="new@example.test").exists())
         self.assertIn(response.status_code, (200, 302, 403, 404))
@@ -328,3 +329,108 @@ class GoogleLoginTest(TestCase):
         with self.assertRaises(ImmediateHttpResponse):
             self.attempt("b@example.test", uid="g-b", signed_in=a)
         self.assertFalse(b.socialaccount_set.exists())
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class SecurityTest(TestCase):
+    ATTACKS = ["' OR 1=1--", "'; DROP TABLE results_entry;--", "<script>alert(1)</script>", '"><img src=x onerror=alert(1)>',
+               "\x00", "../../etc/passwd", "9" * 40, "-1", "%", "\u00b2"]  # fmt: skip
+
+    @classmethod
+    def setUpTestData(cls):
+        bad = {"Nama Mahasiswa": "<script>alert(1)</script>", "Competition Name": '"><img src=x onerror=alert(1)>',
+               "Sertifikat": "javascript:alert(1)"}  # fmt: skip
+        import_file(simple([row("P1", "0306012410001", **bad), row("P2", "0206012410002", Major="VCD", Faculty="Fakultas Industri Kreatif")]))
+        cls.viewer = viewer("psy@example.test", program="PSY")
+
+    def safe(self, response, url):
+        self.assertLess(response.status_code, 500, url)
+        text = response.content.decode(errors="ignore")
+        for bad in ("<script>alert", "<img src=x", 'href="javascript:'):
+            self.assertNotIn(bad, text, url)
+
+    def test_attacks_in_the_address_do_nothing(self):
+        for user in (self.viewer, superadmin()):
+            self.client.force_login(user, BACKEND)
+            for name in PAGES + ADMIN_PAGES:
+                for key in ("q", "year", "span", "unit", "scope", "field", "rank", "sort", "page"):
+                    for attack in self.ATTACKS:
+                        self.safe(self.client.get(reverse(name), {key: attack}), (name, key, attack))
+            for name in ("student", "record", "record_edit"):
+                for attack in self.ATTACKS:
+                    self.safe(self.client.get(reverse(name, args=[attack])), (name, attack))
+        self.client.post(reverse("supervisor_toggle"), {"supervisor": "abc"})
+        self.assertEqual(Entry.objects.count(), 2)
+
+    def test_attacks_stored_in_a_file_are_shown_as_text(self):
+        self.client.force_login(superadmin(), BACKEND)
+        for name, args in [(n, []) for n in PAGES + ADMIN_PAGES] + [("record", ["P1"]), ("record_edit", ["P1"]), ("student", ["0306012410001"])]:
+            self.safe(self.client.get(reverse(name, args=args)), name)
+
+    def test_headers(self):
+        self.client.force_login(self.viewer, BACKEND)
+        response = self.client.get(reverse("data"))
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertIn("script-src 'self';", response["Content-Security-Policy"])
+        self.assertEqual((response["X-Frame-Options"], response["X-Content-Type-Options"]), ("DENY", "nosniff"))
+        self.assertTrue(self.client.cookies["sessionid"]["httponly"])
+        self.assertEqual(self.client.cookies["sessionid"]["samesite"], "Lax")
+
+    def test_changes_need_the_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(superadmin(), BACKEND)
+        for url in (reverse("user_new"), reverse("account_logout"), reverse("user_delete", args=[self.viewer.pk])):
+            self.assertEqual(client.post(url).status_code, 403, url)
+        self.assertEqual(client.get(reverse("user_delete", args=[self.viewer.pk])).status_code, 405)
+
+    def test_sign_out_asks_first(self):
+        self.client.force_login(self.viewer, BACKEND)
+        self.assertContains(self.client.get(reverse("account_logout")), "Sign out?")
+        self.assertEqual(self.client.get(reverse("overview")).status_code, 200)
+        self.assertContains(self.client.post(reverse("account_logout"), follow=True), "You are signed out.")
+        self.assertEqual(self.client.get(reverse("overview")).status_code, 302)
+
+    def two_devices(self):
+        other = Client()
+        for c in (self.client, other):
+            c.force_login(self.viewer, BACKEND)
+            self.viewer.refresh_from_db()
+        return other
+
+    def test_sign_out_on_all_devices(self):
+        other = self.two_devices()
+        self.client.post(reverse("account_logout"))
+        self.assertEqual(other.get(reverse("overview")).status_code, 200)
+        self.client.force_login(self.viewer, BACKEND)
+        self.client.post(reverse("account_logout"), {"everywhere": "1"})
+        self.assertEqual(other.get(reverse("overview")).status_code, 302)
+
+    def test_new_email_ends_the_old_persons_session(self):
+        other = self.two_devices()
+        form = UserForm({"email": "new@example.test", "role": "viewer", "is_active": "on",
+                         "programs": [Program.objects.get(code="PSY").pk]}, instance=self.viewer)  # fmt: skip
+        self.assertTrue(form.is_valid())
+        form.save()
+        self.assertEqual(other.get(reverse("overview")).status_code, 302)
+
+    def test_session_ends_after_seven_days(self):
+        self.client.force_login(self.viewer, BACKEND)
+        session = self.client.session
+        session["since"] -= 8 * 24 * 3600
+        session.save()
+        self.assertEqual(self.client.get(reverse("overview")).status_code, 302)
+
+    def test_login_never_sends_people_to_another_site(self):
+        for target, kept in (("https://evil.example", False), ("//evil.example", False), ("/data/", True)):
+            client = Client()
+            response = client.post(reverse("google_login") + "?next=" + target)
+            self.assertTrue(response["Location"].startswith("https://accounts.google.com/"))
+            self.assertEqual(target in str(dict(client.session.items())), kept, target)
+
+    def test_file_that_unpacks_too_large_is_refused(self):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("xl/workbook.xml", b"0" * (101 * 1024 * 1024))
+        self.assertLess(len(out.getvalue()), 1024 * 1024)
+        with self.assertRaisesMessage(ImportProblem, "too large"):
+            stage_file(SimpleUploadedFile("bomb.xlsx", out.getvalue()), superadmin())

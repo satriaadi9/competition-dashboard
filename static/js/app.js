@@ -140,7 +140,26 @@
   });
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-print]")) window.print();
+    const opener = event.target.closest("[data-open]");
+    if (opener && !event.metaKey && !event.ctrlKey) { event.preventDefault(); document.getElementById(opener.dataset.open).showModal(); }
+    if (event.target.closest("[data-close]")) event.target.closest("dialog").close();
+    if (event.target.closest("[data-stay]")) fetch(document.body.dataset.keep).then((r) => { if (r.status === 204) { seen(); idle.close(); } else location.reload(); }, () => {});
   });
+
+  // The server ends the session after some time without a request. Warn 2 minutes before, in every open tab.
+  const limit = Number(document.body.dataset.idle) * 1000, idle = document.getElementById("idle");
+  const seen = () => localStorage.setItem("seen", Date.now());
+  if (limit && idle) {
+    seen();
+    document.addEventListener("htmx:afterRequest", seen);
+    setInterval(() => {
+      const left = limit - (Date.now() - Number(localStorage.getItem("seen")));
+      if (left <= -2000) location.reload();
+      else if (left < 120000 && !idle.open) idle.showModal();
+      else if (left >= 120000 && idle.open) idle.close();
+    }, 5000);
+  }
+
   // Charts are drawn for the screen width, so redraw them for paper.
   const fit = () => document.querySelectorAll("[data-chart]").forEach((el) => { const c = echarts.getInstanceByDom(el); if (c) c.resize(); });
   window.addEventListener("beforeprint", () => { document.querySelectorAll("[data-chart]").forEach((el) => { el.style.maxWidth = "680px"; }); fit(); });
