@@ -28,9 +28,9 @@ def report(request):
     comparison = compare(request.viewer, f, bar.coverage)
     winners = {}
     entries = filtered_entries(request.viewer, f).filter(proposal__rank__in=("1", "2", "3"))
-    for e in entries.order_by("proposal__rank", "-proposal__end_date", "student__name"):
+    for e in entries.order_by("proposal__rank", "-proposal__end_date", "student__name", "proposal__proposal_no", "student__nim"):
         winners.setdefault(e.proposal.proposal_no, {"proposal": e.proposal, "entries": []})["entries"].append(e)
-    by_prodi = sorted(group(rows, "program").items(), key=lambda i: (-i[1]["wins"], -i[1]["entries"]))
+    by_prodi = sorted(group(rows, "program").items(), key=lambda i: (-i[1]["wins"], -i[1]["entries"], i[0]))
     now = summary(rows)
     return render(
         request, "reports/report.html",
