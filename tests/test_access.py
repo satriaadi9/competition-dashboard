@@ -352,6 +352,7 @@ class SecurityTest(TestCase):
     def test_attacks_in_the_address_do_nothing(self):
         for user in (self.viewer, superadmin()):
             self.client.force_login(user, BACKEND)
+            self.assertEqual(self.client.get(reverse("data")).status_code, 200)  # really signed in
             for name in PAGES + ADMIN_PAGES:
                 for key in ("q", "year", "span", "unit", "scope", "field", "rank", "sort", "page"):
                     for attack in self.ATTACKS:
@@ -365,7 +366,9 @@ class SecurityTest(TestCase):
     def test_attacks_stored_in_a_file_are_shown_as_text(self):
         self.client.force_login(superadmin(), BACKEND)
         for name, args in [(n, []) for n in PAGES + ADMIN_PAGES] + [("record", ["P1"]), ("record_edit", ["P1"]), ("student", ["0306012410001"])]:
-            self.safe(self.client.get(reverse(name, args=args)), name)
+            response = self.client.get(reverse(name, args=args))
+            self.assertEqual(response.status_code, 200, name)
+            self.safe(response, name)
 
     def test_headers(self):
         self.client.force_login(self.viewer, BACKEND)
