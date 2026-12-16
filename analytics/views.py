@@ -1,5 +1,5 @@
 import datetime as dt
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import replace
 
 from django.core.paginator import Paginator
@@ -178,7 +178,7 @@ def type_chart(types):
 
 def rank_by_scope(rows):
     cells = crosstab(rows, "rank", "scope")
-    scopes = sorted({s for _, s in cells}, key=lambda s: -sum(v for (_, x), v in cells.items() if x == s))
+    scopes = sorted({s for _, s in cells}, key=lambda s: (-sum(v for (_, x), v in cells.items() if x == s), s or ""))
     table = []
     for code, label in RANKS:
         values = [cells.get((code, s), 0) for s in scopes]
@@ -313,7 +313,7 @@ def prodi(request):
         totals = Counter()
         for (_, name), n in cells.items():
             totals[name] += n
-        names = sorted({c for _, c in entered}, key=lambda n: -totals[n])
+        names = sorted({c for _, c in entered}, key=lambda n: (-totals[n], n or ""))
         codes = [r["code"] for r in table if r["entries"]]
         heat = chart(
             "Wins per prodi and cabang",
@@ -359,9 +359,12 @@ EVENT_SORTS = {
 def competitions(request):
     bar = FilterBar(request)
     rows = load_rows(request.viewer, bar.filters)
-    info = {r.competition: r for r in rows}
+    scopes, fields = defaultdict(set), defaultdict(set)  # entries of one competition can disagree: show all
+    for r in rows:
+        scopes[r.competition].add(short(r.scope))
+        fields[r.competition].add(r.field or "Not stated")
     events = [
-        {"name": name, "scope": info[name].scope, "field": info[name].field, **s}
+        {"name": name, "scope": ", ".join(sorted(scopes[name])), "field": ", ".join(sorted(fields[name])), **s}
         for name, s in group(rows, "competition").items()
     ]
     search = request.GET.get("q", "").strip()

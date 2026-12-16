@@ -115,7 +115,8 @@ def load_rows(user, filters):
              "proposal__simkatmawa", "proposal__credit", "proposal__supervisor1__name",
              "proposal__supervisor2__name"]  # fmt: skip
     rows = []
-    for values in filtered_entries(user, filters).values_list(*names):
+    # Fixed order, so ties always show the same way.
+    for values in filtered_entries(user, filters).order_by("proposal__proposal_no", "student__nim").values_list(*names):
         row = Row(*values)
         row.credit = row.credit or 0
         row.supervisors = tuple(dict.fromkeys(s for s in (row.sup1, row.sup2) if s))
@@ -127,7 +128,7 @@ def load_snapshot_rows(user, batch, filters):
     """Rows as they were known right after one file was exported."""
     qs = _limit(SnapshotEntry.objects.filter(batch=batch), user).filter(_criteria(filters, ""))
     names = ["proposal_no", "nim", "program__code", "program__faculty__name", "end_date", "rank", *_SHARED]
-    return [Row(*values) for values in qs.values_list(*names)]
+    return [Row(*values) for values in qs.order_by("proposal_no", "nim").values_list(*names)]
 
 
 def uc_totals(filters):
