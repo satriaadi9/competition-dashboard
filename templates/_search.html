@@ -1,0 +1,5 @@
+<form method="get" class="actions" role="search" style="margin-bottom:10px">
+{% for k, v in request.GET.items %}{% if k != "q" and k != "page" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+<input type="search" name="q" value="{{ search }}" placeholder="{{ hint }}" aria-label="{{ hint }}" size="34"><button>Search</button>
+{% if search %}<a href="{% querystring q=None page=None %}">Clear search</a>{% endif %}
+</form>

@@ -1,0 +1,17 @@
+.env
+.env.*
+backups
+uploaded_data_example
+docs
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.dump
+*.sql
+*.pdf
+**/__pycache__
+.DS_Store
+.git
+.claude
+staticfiles

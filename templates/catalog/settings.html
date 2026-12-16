@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Settings</h1></div></div>
+<section><h2>Recommendation rules</h2><form method="post" style="max-width:620px">{% csrf_token %}<input type="hidden" name="part" value="rules">
+<table><tbody>{% for f in form %}<tr><td><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f.errors }}</td><td class="n">{{ f }}</td></tr>{% endfor %}</tbody></table>
+<p style="margin-top:10px"><button class="primary">Save rules</button></p></form></section>
+{% if year %}<section><h2>Academic year</h2><p class="note">The two sections below are for the year you choose here.</p>
+<p class="actions">{% for y, label in years %}{% if y == year %}<b>{{ label }}</b>{% else %}<a href="?year={{ y }}">{{ label }}</a>{% endif %}{% endfor %}</p></section>
+<section><h2>Semester dates {{ year }}/{{ year|add:1 }}</h2><p class="note">Used for the Odd and Even choices in the Period filter, and to decide when a prodi can be judged in Recommendations.</p>
+<form method="post" action="?year={{ year }}">{% csrf_token %}<input type="hidden" name="part" value="semesters">{{ dates.non_field_errors }}
+<div class="form" style="max-width:1100px">{% for f in dates %}<div><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{{ f.errors }}</div>{% endfor %}</div>
+<p class="actions" style="margin-top:10px"><button class="primary">Save semester dates</button>{% if dates.instance.pk %}<button name="reset" value="1" formnovalidate>Use the usual dates</button>{% endif %}</p></form></section>
+<section><h2>Active students per prodi</h2><p class="note">Optional. The Excel files do not contain this. When filled in, the Prodi page shows which share of the students took part.</p>
+<form method="post" action="?year={{ year }}">{% csrf_token %}<input type="hidden" name="part" value="students"><table class="compact"><tbody>
+{% for p in programs %}<tr><td><label for="count-{{ p.pk }}">{{ p.code }}</label></td><td class="muted">{{ p.faculty.name }}</td><td class="n"><input type="number" min="0" id="count-{{ p.pk }}" name="count-{{ p.pk }}" value="{{ p.count }}" style="width:100px"></td></tr>{% endfor %}</tbody></table>
+<p style="margin-top:10px"><button class="primary">Save student numbers</button></p></form></section>{% endif %}
+{% endblock %}

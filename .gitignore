@@ -1,0 +1,30 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Student data: imports, exports, backups
+backups/*
+!backups/.gitkeep
+uploaded_data_example/
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.dump
+*.sql
+*.pdf
+
+# Internal notes with results and findings
+docs/
+
+# Local files
+__pycache__/
+*.pyc
+.DS_Store
+staticfiles/
+.claude/
+.vscode/
+node_modules/

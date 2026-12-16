@@ -1,0 +1,114 @@
+"""The RAKER workbook: recap, ALL, PRESTASI and one sheet per prodi, in the usual 25 columns."""
+
+import io
+import re
+from collections import defaultdict
+
+from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+
+from analytics.metrics import group, summary
+from imports.mapping import FIELDS
+from results.access import load_rows
+
+BOLD = Font(bold=True)
+HEAD_FILL = PatternFill("solid", fgColor="E8EDF3")
+WIDTHS = {"proposal_no": 18, "nim": 16, "name": 30, "faculty": 34, "competition": 44, "organizer": 30, "status": 26,
+          "supervisor1": 34, "supervisor2": 34}  # fmt: skip
+
+
+def _cell(ws, value, font=None, fill=None):
+    cell = WriteOnlyCell(ws, value=value)
+    if isinstance(value, str):
+        cell.data_type = "s"  # text from the data must never run as a formula
+    if font:
+        cell.font = font
+    if fill:
+        cell.fill = fill
+        cell.alignment = Alignment(wrap_text=True, vertical="top")
+    return cell
+
+
+def _values(entry):
+    p = entry.proposal
+    date = lambda d: f"{d:%d-%m-%Y}" if d else ""  # noqa: E731
+    special = {
+        "proposal_no": p.proposal_no, "nim": entry.student.nim, "name": entry.student.name,
+        "program": entry.program.code, "faculty": entry.program.faculty.name, "competition": p.competition.name,
+        "start_date": date(p.start_date), "end_date": date(p.end_date), "credit": p.credit,
+        "supervisor1": p.supervisor1.name if p.supervisor1 else "",
+        "supervisor2": p.supervisor2.name if p.supervisor2 else "",
+    }  # fmt: skip
+    return [special[f] if f in special else getattr(p, f) for f in FIELDS]
+
+
+def _sheet(book, title, entries, extras=()):
+    ws = book.create_sheet(re.sub(r"[\[\]:*?/\\]", "-", title)[:31] or "Sheet")
+    ws.freeze_panes = "D2"
+    for i, name in enumerate(FIELDS, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = WIDTHS.get(name, 16)
+    headers = [label for label, _ in FIELDS.values()] + list(extras)
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{len(entries) + 1}"
+    ws.append([_cell(ws, h, BOLD, HEAD_FILL) for h in headers])
+    for e in entries:
+        ws.append([_cell(ws, v) for v in [*_values(e), *(e.extra.get(x) for x in extras)]])
+
+
+def _recap(book, rows, title):
+    ws = book.create_sheet("RECAP")
+    ws.column_dimensions["A"].width = 46
+    for letter in "BCDEFGHI":
+        ws.column_dimensions[letter].width = 14
+    ws.append([_cell(ws, title, BOLD)])
+    ws.append([_cell(ws, "One proposal is one entry. A team from several prodi counts once for each prodi, "
+                         "so prodi rows add up to more than the total.")])  # fmt: skip
+    head = ["Entries", "Wins", "Win rate", "Juara 1", "Juara 2", "Juara 3", "Students", "Winning students"]
+
+    def line(name, mine, font=None):
+        s = summary(mine)
+        ranks = [len({r.proposal_no for r in mine if r.rank == k}) for k in "123"]
+        rate = round(s["rate"] / 100, 4) if s["rate"] is not None else None
+        cells = [_cell(ws, v, font) for v in (name, s["entries"], s["wins"], rate, *ranks, s["students"], s["win_students"])]
+        cells[3].number_format = "0%"
+        ws.append(cells)
+
+    for label, key in (("Prodi", "program"), ("Faculty", "faculty"), ("Student batch", "batch"), ("Scope", "scope"), ("Cabang", "field"),
+                       ("Kategori Simkatmawa", "simkatmawa")):  # fmt: skip
+        ws.append([])
+        ws.append([_cell(ws, v, BOLD, HEAD_FILL) for v in (label, *head)])
+        order = group(rows, key)
+        for value in sorted(order, key=lambda v: (-order[v]["wins"], -order[v]["entries"], v)):
+            line(value or "Not stated", [r for r in rows if getattr(r, key) == value])
+        line("Total", rows, BOLD)
+
+
+def _save(book):
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+def raker_workbook(user, entries, filters, title):
+    """entries must come from results.access, which limits them to what the user may see."""
+    entries = list(entries)
+    book = Workbook(write_only=True)
+    _recap(book, load_rows(user, filters), title)
+    _sheet(book, "ALL", entries)
+    wins = [e for e in entries if e.proposal.is_win]
+    _sheet(book, "PRESTASI", wins)
+    by_program = defaultdict(list)
+    for e in wins:
+        by_program[e.program.code].append(e)
+    for code in sorted(by_program):
+        _sheet(book, code, by_program[code])
+    return _save(book)
+
+
+def data_workbook(entries):
+    """The rows of the Data page with every extra column."""
+    entries = list(entries)
+    book = Workbook(write_only=True)
+    _sheet(book, "Data", entries, sorted({k for e in entries for k in e.extra}))
+    return _save(book)

@@ -1,0 +1,41 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Overview{% endblock %} | UC competitions</title>
+<link rel="icon" href="data:,">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false}'>
+<link rel="stylesheet" href="{% static 'css/app.css' %}">
+<script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+<script src="{% static 'vendor/echarts.min.js' %}" defer></script>
+<script src="{% static 'js/app.js' %}" defer></script>
+</head>
+<body>
+{% if viewing_as %}
+<div class="banner">You see what <b>{{ viewing_as.email }}</b> sees.
+<form class="inline" method="post" action="{% url 'stop_view_as' %}">{% csrf_token %}<button>Back to my view</button></form></div>
+{% endif %}
+<div class="shell">
+<aside class="side">
+<a class="brand" href="{% url 'overview' %}">Competitions<span>Universitas Ciputra</span></a>
+{% with here=request.resolver_match.url_name %}
+<nav aria-label="Pages">
+{% for name, label in nav_pages %}<a href="{% url name %}{% if qs %}?{{ qs }}{% endif %}"{% if here == name %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% if viewer.is_superadmin %}
+<div class="group">Manage</div>
+<nav aria-label="Manage">
+{% for name, label in nav_admin %}<a href="{% url name %}"{% if here == name %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% endwith %}
+<div class="who">{{ request.user.email|breakable }}
+<form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button class="linkish">Sign out</button></form></div>
+</aside>
+<main>
+{% if messages %}<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+{% block content %}{% endblock %}
+</main>
+</div>
+</body>
+</html>

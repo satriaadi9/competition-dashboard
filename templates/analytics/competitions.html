@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Competitions{% endblock %}
+{% block content %}
+{% include "_head.html" with title="Competitions" %}
+{% include "_filters.html" %}
+<div class="two">
+{% include "_chart.html" with c=by_field id="c-field" %}
+<div>
+{% include "_chart.html" with c=by_scope id="c-scope" %}
+{% for label, items in others %}{% if items %}<section><table><thead><tr><th>{{ label }}</th><th class="n">Entries</th><th class="n">Wins</th><th class="n">Win rate</th></tr></thead>
+<tbody>{% for name, s in items %}<tr><td>{{ name|default:"Not stated" }}</td><td class="n">{{ s.entries }}</td><td class="n">{{ s.wins }}</td><td class="n">{{ s.rate|pct }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}{% endfor %}
+</div></div>
+<section><h2>All competitions</h2><p class="note">{{ events.paginator.count }} competitions. Select a column name to sort.</p>
+{% include "_search.html" with hint="Competition name" %}
+<div class="scroll"><table><thead><tr><th><a href="{% querystring sort='name' page=None %}">Competition</a></th><th>Scope</th><th>Cabang</th><th class="n"><a href="{% querystring sort='entries' page=None %}">Entries</a></th><th class="n"><a href="{% querystring sort='wins' page=None %}">Wins</a></th><th class="n"><a href="{% querystring sort='rate' page=None %}">Win rate</a></th><th class="n">Students</th></tr></thead>
+<tbody>{% for e in events %}<tr><td><a href="{% url 'data' %}?{% if qs %}{{ qs }}&amp;{% endif %}q={{ e.name|urlencode }}">{{ e.name }}</a></td><td>{{ e.scope|short }}</td><td>{{ e.field }}</td><td class="n">{{ e.entries }}</td><td class="n">{{ e.wins }}</td><td class="n">{{ e.rate|pct }}</td><td class="n">{{ e.students }}</td></tr>
+{% empty %}<tr><td colspan="7">No competitions found.</td></tr>{% endfor %}</tbody></table></div>
+{% include "_pager.html" with p=events %}</section>
+{% endblock %}

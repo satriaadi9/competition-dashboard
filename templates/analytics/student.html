@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ student.name }}{% endblock %}
+{% block content %}
+<div class="top"><div><h1>{{ student.name }}</h1><p class="muted">NIM {{ student.nim }}. {{ program.code }}, {{ program.faculty.name }}.{% if student.intake %} Intake {{ student.intake }}.{% endif %}</p></div></div>
+<section><h2>{{ entries|length }} {{ entries|length|pluralize:"entry,entries" }}, {{ wins }} {{ wins|pluralize:"win,wins" }}, {{ credit }} credit points</h2>
+<div class="scroll"><table><thead><tr><th>Ended</th><th>Competition</th><th>Scope</th><th>Cabang</th><th>Result</th><th class="n">Credit</th></tr></thead>
+<tbody>{% for e in entries %}<tr><td class="nowrap">{{ e.proposal.end_date|day }}</td><td><a href="{% url 'record' e.proposal.proposal_no %}">{{ e.proposal.competition.name }}</a></td><td>{{ e.proposal.scope|short }}</td><td>{{ e.proposal.field }}</td><td>{{ e.proposal.status|short }}</td><td class="n">{{ e.proposal.credit|default_if_none:"–" }}</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

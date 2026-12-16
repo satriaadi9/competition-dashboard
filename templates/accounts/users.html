@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Users</h1><p class="muted">Only people on this list can sign in, with the Google account of that email.</p></div><div class="actions"><a class="button primary" href="{% url 'user_new' %}">Add a user</a></div></div>
+<div class="scroll"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Can see</th><th>Last sign-in</th><th></th></tr></thead><tbody>
+{% for u in users %}<tr><td><a href="{% url 'user_edit' u.pk %}">{{ u.email }}</a>{% if not u.is_active %} <span class="tag bad">cannot sign in</span>{% endif %}</td><td>{{ u.full_name }}</td><td>{{ u.get_role_display }}</td><td>{% if u.is_superadmin %}Everything{% else %}{{ u.scope_labels|join:", " }}{% endif %}</td><td class="nowrap">{{ u.last_login|date:"j M Y H:i"|default:"never" }}</td><td class="nowrap">{% if u != request.user %}<form class="inline" method="post" action="{% url 'view_as' u.pk %}">{% csrf_token %}<button class="linkish">View as</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

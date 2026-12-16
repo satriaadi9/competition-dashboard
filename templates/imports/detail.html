@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ batch.filename }}{% endblock %}
+{% block content %}
+<div class="top"><div><h1 style="overflow-wrap:anywhere">{{ batch.filename }}</h1><p class="muted">{{ batch.get_status_display }}. Data as of {{ batch.data_as_of|day }}{% if batch.period_start %}, covers {{ batch.period_start|day }} to {{ batch.period_end|day }}{% endif %}.{% if batch.file %} <a href="{% url 'import_file' batch.pk %}">Download the original</a>{% endif %}</p></div></div>
+{% if draft %}
+<section><h2>Dates</h2><p class="note">Taken from the file name. “Data as of” decides which file is newer when the same record is in two files.</p>
+<form method="post" class="actions">{% csrf_token %}{% for f in form %}<label class="small muted">{{ f.label }} {{ f }}</label>{% endfor %}<button>Update dates</button></form>{{ form.non_field_errors }}</section>
+{% endif %}
+<section><h2>{% if draft %}What this import will do{% else %}What this import did{% endif %}</h2>
+<table class="compact"><tbody>
+<tr><td>Records in the file</td><td class="n">{{ report.records }}</td></tr>
+<tr><td>New</td><td class="n">{{ report.new }}</td></tr>
+<tr><td>Changed</td><td class="n">{{ report.changed }}</td></tr>
+<tr><td>Same as before</td><td class="n">{{ report.unchanged }}</td></tr>
+<tr><td>Already known, in this period, but not in this file <span class="muted">(kept and marked)</span></td><td class="n">{{ report.missing }}</td></tr></tbody></table>
+<div class="actions" style="margin-top:14px">
+{% if draft %}<form class="inline" method="post" action="{% url 'import_commit' batch.pk %}">{% csrf_token %}<button class="primary">Import this file</button></form>
+<form class="inline" method="post" action="{% url 'import_undo' batch.pk %}">{% csrf_token %}<button>Discard</button></form>
+{% elif batch.status == "committed" %}<form class="inline" method="post" action="{% url 'import_undo' batch.pk %}" data-confirm="Take this file out of the dashboard? You can upload it again later.">{% csrf_token %}<button class="danger">Undo this import</button></form>{% endif %}</div></section>
+{% if report.problems %}<section><h2>Check these</h2><div class="scroll"><table><thead><tr><th></th><th>Problem</th><th class="n">Times</th><th>Examples</th></tr></thead><tbody>
+{% for p in report.problems %}<tr><td>{% if p.level == "error" %}<span class="tag bad">not counted</span>{% else %}<span class="tag">note</span>{% endif %}</td><td>{{ p.message }}</td><td class="n">{{ p.count }}</td><td class="muted small">{{ p.where|join:"; " }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% if extras %}<section><h2>Columns the dashboard does not know</h2><p class="note">They are saved, searchable and in the Excel download. If one is a known column under another name, choose it here. The choice is remembered.</p>
+<table class="compact"><thead><tr><th>Column</th><th>Sheets</th><th>Means</th></tr></thead><tbody>{% for x in extras %}<tr><td>{{ x.column }}</td><td class="muted small">{{ x.sheets|join:", " }}</td><td><form class="actions" method="post" action="{% url 'column_map' %}">{% csrf_token %}<input type="hidden" name="header" value="{{ x.header }}"><input type="hidden" name="batch" value="{{ batch.pk }}"><select name="field" aria-label="Meaning of {{ x.column }}"><option value="">Keep as extra column</option>{% for k, v in fields %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><button>Save</button></form></td></tr>{% endfor %}</tbody></table></section>{% endif %}
+{% if report.by_field %}<section><h2>Changes</h2><p>{% for name, n in report.by_field %}{{ name }}: {{ n }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+<details class="numbers"><summary>Show {{ report.examples|length }} changed records</summary><div class="scroll"><table><thead><tr><th>Record</th><th>Column</th><th>Was</th><th>Becomes</th></tr></thead><tbody>
+{% for e in report.examples %}{% for c in e.changes %}<tr><td class="nowrap">{% if forloop.first %}{{ e.proposal }}<br><span class="muted">{{ e.name }}</span>{% endif %}</td><td>{{ c.0 }}</td><td style="overflow-wrap:anywhere">{{ c.1|default:"empty" }}</td><td style="overflow-wrap:anywhere">{{ c.2|default:"empty" }}</td></tr>{% endfor %}{% endfor %}</tbody></table></div></details></section>{% endif %}
+<section><h2>Sheets</h2><table class="compact"><thead><tr><th>Sheet</th><th class="n">Header row</th><th class="n">Columns</th><th class="n">Rows</th><th></th></tr></thead><tbody>
+{% for s in sheets %}<tr><td>{{ s.name }}</td><td class="n">{{ s.header_row|default_if_none:"–" }}</td><td class="n">{{ s.columns|length }}</td><td class="n">{{ s.row_count }}</td><td class="muted small">{{ s.note }}</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

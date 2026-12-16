@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Data{% endblock %}
+{% block content %}
+{% include "_head.html" with title="Data" %}
+{% include "_filters.html" %}
+{% include "_search.html" with hint="Name, NIM, competition, supervisor, proposal" %}
+<div class="actions" style="margin-bottom:8px"><span class="muted">{{ page.paginator.count }} rows, one per student</span>
+<a href="{% url 'data_export' %}{% querystring page=None %}">Download as Excel</a>
+{% if viewer.is_superadmin %}<a href="{% url 'record_new' %}">Add a result</a>
+{% if only_missing %}<a href="{% querystring missing=None page=None %}">Show all rows</a>{% else %}<a href="{% querystring missing=1 page=None %}">Only rows missing from the newest file</a>{% endif %}{% endif %}</div>
+<div class="scroll"><table><thead><tr><th>Proposal</th><th><a href="{% querystring sort='name' page=None %}">Student</a></th><th><a href="{% querystring sort='prodi' page=None %}">Prodi</a></th><th style="min-width:220px"><a href="{% querystring sort='competition' page=None %}">Competition</a></th><th><a href="{% querystring sort='end' page=None %}">Ended</a></th><th><a href="{% querystring sort='rank' page=None %}">Result</a></th><th>Scope</th><th>Cabang</th><th>Represent</th><th class="n">Team</th><th class="n">Credit</th><th style="min-width:320px">Supervisors</th>{% for x in extras %}<th>{{ x }}</th>{% endfor %}</tr></thead>
+<tbody>{% for e in page %}{% with p=e.proposal %}<tr>
+<td class="nowrap"><a href="{% url 'record' p.proposal_no %}">{{ p.proposal_no }}</a>{% if e.missing_in %}<br><span class="tag">not in newest file</span>{% endif %}</td>
+<td><a href="{% url 'student' e.student.nim %}">{{ e.student.name }}</a><br><span class="muted small">{{ e.student.nim }}</span></td><td class="nowrap">{{ e.program.code }}</td><td>{{ p.competition.name }}</td><td class="nowrap">{{ p.end_date|day }}</td><td class="nowrap">{{ p.status|short }}</td><td>{{ p.scope|short }}</td><td>{{ p.field }}</td><td>{{ p.represent }}</td><td class="n">{{ sizes|get:p.proposal_no }}</td><td class="n">{{ p.credit|default_if_none:"–" }}</td>
+<td>{{ p.supervisor1|default:"–" }}{% if p.supervisor2 and p.supervisor2 != p.supervisor1 %}<br>{{ p.supervisor2 }}{% endif %}</td>{% for x in extras %}<td class="cut" title="{{ e.extra|get:x|default_if_none:"" }}">{{ e.extra|get:x|default_if_none:"" }}</td>{% endfor %}</tr>{% endwith %}
+{% empty %}<tr><td colspan="12">No rows found.</td></tr>{% endfor %}</tbody></table></div>
+{% include "_pager.html" with p=page %}
+{% endblock %}

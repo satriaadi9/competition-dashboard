@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Recommendations{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Recommendations</h1><p class="muted">{{ bar.unit_title }}. Fixed rules applied to all imported results{% if bar.coverage.as_of %}, {{ bar.coverage.first|day }} to {{ bar.coverage.as_of|day }}{% endif %}.{% if viewer.is_superadmin %} <a href="{% url 'settings' %}">Change the rules</a>{% endif %}</p></div></div>
+
+<div class="grid"><section><h2>Prodi needing attention</h2>
+{% if running %}<p>The {{ running }} runs until {{ running.end|day }} and the data goes to {{ bar.coverage.as_of|day }}, so no prodi is judged on it yet. <a href="{% url 'prodi' %}">See the numbers so far</a></p>{% endif %}
+{% if incomplete %}<p>The {{ incomplete }} ended on {{ incomplete.end|day }}, but no imported file covers {% for m in missing %}{{ m|date:"F Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}, so it is not judged.{% if viewer.is_superadmin %} Import that period, or correct the semester dates in <a href="{% url 'settings' %}">Settings</a>.{% endif %}</p>{% endif %}
+{% if finished %}<p class="note">Last finished semester: {{ finished }}, {{ finished.start|day }} to {{ finished.end|day }}. {% if comparison %}Wins down {{ rules.prodi_drop }}% or more (from at least {{ min_wins_before }}), or no win from {{ rules.prodi_no_win_entries }}+ entries. Compared with {{ comparison.basis }}.{% else %}No win from {{ rules.prodi_no_win_entries }}+ entries. There is no comparable file from the year before, so a drop in wins cannot be judged.{% endif %}</p>{% endif %}
+{% if attention %}<table class="compact"><thead><tr><th>Prodi</th><th>Why</th><th class="n">Entries</th>{% if comparison %}<th class="n">Year before</th>{% endif %}</tr></thead><tbody>
+{% for a in attention %}<tr><td>{{ a.code }}</td><td>{{ a.reasons|join:". " }}</td><td class="n">{{ a.now.entries }}</td>{% if comparison %}<td class="n">{{ a.before.entries }}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+{% else %}{% if finished %}<p>No prodi meets these rules.</p>{% else %}<p>No finished semester has been imported in full yet.</p>{% endif %}{% endif %}</section>
+{% include "_chart.html" with c=drop_chart id="c-drop" %}</div>
+{% include "_chart.html" with c=type_heat id="c-type" %}
+
+<div class="two">
+<section><h2>Competition types that pay off</h2><p class="note">Best record first, with at least {{ rules.min_type_entries }} entries. Few entries rank lower.</p>
+<table><thead><tr><th>Cabang</th><th>Scope</th><th class="n">Entries</th><th class="n">Wins</th><th class="n">Win rate</th></tr></thead><tbody>
+{% for t in best_types %}<tr><td>{{ t.field }}</td><td>{{ t.scope|short }}</td><td class="n">{{ t.entries }}</td><td class="n">{{ t.wins }}</td><td class="n">{{ t.rate|pct }}</td></tr>{% empty %}<tr><td colspan="5">Not enough entries yet.</td></tr>{% endfor %}</tbody></table></section>
+<section>{% if worst_types %}<h2>Competition types with the fewest wins</h2><p class="note">Lowest win rate, with at least {{ rules.min_type_entries }} entries.</p>
+<table><thead><tr><th>Cabang</th><th>Scope</th><th class="n">Entries</th><th class="n">Wins</th><th class="n">Win rate</th></tr></thead><tbody>
+{% for t in worst_types %}<tr><td>{{ t.field }}</td><td>{{ t.scope|short }}</td><td class="n">{{ t.entries }}</td><td class="n">{{ t.wins }}</td><td class="n">{{ t.rate|pct }}</td></tr>{% endfor %}</tbody></table>{% endif %}</section>
+</div>
+
+<div class="grid"><section><h2>Low-return competitions</h2><p class="note">At least {{ rules.low_return_entries }} entries and a win rate under {{ rules.low_return_rate }}%.</p>
+{% if low_events %}<table class="compact"><thead><tr><th>Competition</th><th class="n">Entries</th><th class="n">Wins</th><th class="n">Students</th></tr></thead><tbody>
+{% for e in low_events %}<tr><td><a href="{% url 'data' %}?year=all&amp;q={{ e.name|urlencode }}">{{ e.name }}</a></td><td class="n">{{ e.entries }}</td><td class="n">{{ e.wins }}</td><td class="n">{{ e.students }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p>No competition meets this rule.</p>{% endif %}</section>
+{% include "_chart.html" with c=low_chart id="c-low" %}</div>
+{% include "_chart.html" with c=student_chart id="c-student" %}
+
+<div class="two">
+<section><h2>Strong students ({{ strong|length }})</h2><p class="note">{{ rules.strong_student_wins }} or more wins. Candidates for bigger competitions or as mentors.</p>
+<table><thead><tr><th>Name</th><th>Prodi</th><th>Mostly in</th><th class="n">Wins</th><th class="n">Entries</th></tr></thead><tbody>
+{% for s in strong|slice:":15" %}<tr><td><a href="{% url 'student' s.nim %}">{{ s.name }}</a></td><td class="nowrap">{{ s.program }}</td><td>{{ s.field }}</td><td class="n">{{ s.wins }}</td><td class="n">{{ s.entries }}</td></tr>{% empty %}<tr><td colspan="5">None yet.</td></tr>{% endfor %}</tbody></table>
+{% if strong|length > 15 %}<p class="small"><a href="{% url 'students' %}?year=all">See the full ranking</a></p>{% endif %}</section>
+<section><h2>Students to coach ({{ coach|length }})</h2><p class="note">{{ rules.coach_student_entries }} or more entries without a win. Those who reached a final are first.</p>
+<table><thead><tr><th>Name</th><th>Prodi</th><th>Mostly in</th><th class="n">Finals</th><th class="n">Entries</th></tr></thead><tbody>
+{% for s in coach|slice:":25" %}<tr><td><a href="{% url 'student' s.nim %}">{{ s.name }}</a></td><td class="nowrap">{{ s.program }}</td><td>{{ s.field }}</td><td class="n">{{ s.finals }}</td><td class="n">{{ s.entries }}</td></tr>{% empty %}<tr><td colspan="5">None.</td></tr>{% endfor %}</tbody></table></section>
+</div>
+
+<section><h2>Supervisors to ask, by cabang</h2><p class="note">At least {{ rules.supervisor_teams }} entries in that cabang and one win. Best record first, up to three each; a record from few entries ranks lower. Administrative supervisors are left out.</p>
+{% if supervisors %}<div class="scroll"><table><thead><tr><th>Cabang</th><th>Supervisor</th><th class="n">Entries in cabang</th><th class="n">Wins</th><th class="n">Win rate</th><th class="n">All entries in {{ latest }}</th></tr></thead><tbody>
+{% for field, people in supervisors %}{% for p in people %}<tr><td>{% if forloop.first %}{{ field }}{% endif %}</td><td>{{ p.name }}</td><td class="n">{{ p.teams }}</td><td class="n">{{ p.wins }}</td><td class="n">{{ p.rate|pct }}</td><td class="n">{{ p.load }}</td></tr>{% endfor %}{% endfor %}</tbody></table></div>
+{% else %}<p>Not enough entries yet.</p>{% endif %}</section>
+{% include "_chart.html" with c=load_chart id="c-load" %}
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Forecast{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Forecast {{ latest }}</h1><p class="muted">{{ bar.unit_title }}.{% if bar.coverage.as_of %} Data as of {{ bar.coverage.as_of|day }}.{% endif %}</p></div></div>
+{% include "_filters.html" with hide_period=True %}
+{% if f %}
+<div class="tiles forecast">
+<div class="tile"><div class="muted">Expected wins on {{ f.horizon|day }}</div><div class="value">{{ f.expected }} <span>{{ f.low }} to {{ f.high }}</span></div></div>
+<div class="tile"><div class="muted">Reported so far</div><div class="value">{{ f.now }}</div></div>
+<div class="tile"><div class="muted">{{ before }}, as of the same date</div><div class="value">{{ f.last_year }}</div></div>
+</div>
+{% include "_chart.html" with c=cumulative id="c-cumulative" %}
+<div class="grid">
+{% include "_chart.html" with c=monthly id="c-monthly" %}
+{% if f.prodi|length > 1 %}<section><h2>Per prodi</h2><p class="note">Only for prodi with at least {{ min_wins }} wins so far in both years. A team from several prodi counts once for each of them.</p>
+<div class="scroll"><table><thead><tr><th>Prodi</th><th class="n">So far</th><th class="n">Expected</th><th class="n">80% range</th><th class="n">{{ before }}</th></tr></thead><tbody>
+{% for p in f.prodi %}<tr><td>{{ p.code }}</td><td class="n">{{ p.now }}</td>{% if p.expected %}<td class="n">{{ p.expected }}</td><td class="n">{{ p.low }} to {{ p.high }}</td>{% else %}<td class="n muted" colspan="2">too few wins</td>{% endif %}<td class="n">{{ p.last_year }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+</div>
+<section><h2>How this is worked out</h2>
+<p>Each reported month is raised by as much as the same month grew last year between the file of {{ f.known_on|day }} and the last file of {{ before }}. Months still to come follow last year's pattern at this year's level.</p>
+<p>It rests on one earlier year, so it assumes results arrive as late as they did then, and it has not been tested against a finished year. The range covers chance in the counts only. Real uncertainty is larger.{% if f.days_ahead > 14 %} Last year's file was made {{ f.days_ahead }} days later in the year than this one, so the forecast may be a little low.{% endif %}</p>
+<p>Entries are not forecast, because one mass event can add more than 100.</p></section>
+{% elif bar.years %}<p>There is not enough to forecast from. It needs at least {{ min_wins }} wins so far in both years, and two files from last year: one from about this date and a later one.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,5 @@
+<section><h2>Results by scope</h2><p class="note">Number of entries. One team counts once.</p>
+<div class="scroll"><table class="compact"><thead><tr><th>Result</th>{% for s in ranks.scopes %}<th class="n">{{ s }}</th>{% endfor %}<th class="n">Total</th></tr></thead>
+<tbody>{% for label, values, total in ranks.rows %}<tr><td>{{ label }}</td>{% for v in values %}<td class="n{% if not v %} zero{% endif %}">{{ v }}</td>{% endfor %}<td class="n">{{ total }}</td></tr>{% endfor %}</tbody>
+<tfoot><tr><td>All entries</td>{% for v in ranks.totals %}<td class="n">{{ v }}</td>{% endfor %}<td class="n">{{ now.entries }}</td></tr>
+<tr><td>Win rate</td>{% for v in ranks.rates %}<td class="n">{{ v|pct }}</td>{% endfor %}<td class="n">{{ now.rate|pct }}</td></tr></tfoot></table></div></section>

@@ -1,0 +1,10 @@
+{% if c %}
+<section class="chart-block">
+<h2>{{ c.title }}</h2><p class="note">{{ c.note }}</p>
+{{ c.spec|json_script:id }}
+<div class="chart" data-chart="{{ id }}" role="img" aria-label="{{ c.title }}. {{ c.note }}"></div>
+{% if c.head %}<details class="numbers"><summary>Show the numbers</summary><div class="scroll"><table class="compact">
+<thead><tr>{% for h in c.head %}<th{% if not forloop.first %} class="n"{% endif %}>{{ h }}</th>{% endfor %}</tr></thead>
+<tbody>{% for r in c.rows %}<tr>{% for v in r %}<td{% if not forloop.first %} class="n"{% endif %}>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}
+</section>
+{% endif %}

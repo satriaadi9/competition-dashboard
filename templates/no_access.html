@@ -1,0 +1,7 @@
+{% extends "bare.html" %}
+{% block title %}No access{% endblock %}
+{% block content %}
+<h1>No access yet</h1>
+<p>{% if email %}{{ email }} is not on the list.{% else %}This Google account has no verified email.{% endif %} Ask the competition coordinator for access.</p>
+<p><a href="{% url 'account_login' %}">Use another account</a></p>
+{% endblock %}

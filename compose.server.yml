@@ -1,0 +1,16 @@
+# Server, behind Nginx Proxy Manager. Used together with compose.yml, see README.
+services:
+  db:
+    container_name: competition-db
+  web:
+    container_name: competition-app
+    environment:
+      # Full name, because "db" can mean another app on the shared proxy network.
+      DATABASE_HOST: competition-db
+    # No port on the host: only the proxy reaches the app.
+    ports: !reset []
+    networks: [default, proxy]
+networks:
+  proxy:
+    name: proxy-network
+    external: true

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Report {{ bar.unit_title }}{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Competition report, {{ bar.unit_title }}</h1><p class="muted">{{ bar.title }}. Data as of {{ bar.coverage.as_of|day }}. Printed {% now "j M Y" %}.</p></div>
+<div class="actions"><button class="primary" data-print>Print or save as PDF</button><a class="button" href="{% url 'raker_export' %}{% if qs %}?{{ qs }}{% endif %}">RAKER workbook</a></div></div>
+{% include "_filters.html" %}
+<div class="paper">
+{% include "_tiles.html" %}
+{% if comparison %}<p class="note">Compared with {{ comparison.basis }}.</p>{% endif %}
+{% include "_chart.html" with c=monthly id="c-monthly" %}
+{% include "_ranks.html" %}
+{% if by_prodi %}<section><h2>Prodi</h2><p class="note">A team from several prodi counts once for each of them.</p><table><thead><tr><th>Prodi</th><th class="n">Wins</th><th class="n">Entries</th><th class="n">Win rate</th><th class="n">Students</th><th class="n">Winning students</th></tr></thead><tbody>{% for code, s in by_prodi %}<tr><td>{{ code }}</td><td class="n">{{ s.wins }}</td><td class="n">{{ s.entries }}</td><td class="n">{{ s.rate|pct }}</td><td class="n">{{ s.students }}</td><td class="n">{{ s.win_students }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+{% include "_chart.html" with c=by_field id="c-field" %}
+<section><h2>Winners ({{ winners|length }})</h2><table><thead><tr><th>Result</th><th>Competition</th><th>Scope</th><th>Ended</th><th>Students</th></tr></thead><tbody>
+{% for w in winners %}<tr><td class="nowrap">{{ w.proposal.status|short }}</td><td>{{ w.proposal.competition.name }}</td><td>{{ w.proposal.scope|short }}</td><td class="nowrap">{{ w.proposal.end_date|day }}</td><td>{% for e in w.entries %}{{ e.student.name }} ({{ e.program.code }}){% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% empty %}<tr><td colspan="5">No wins in this period.</td></tr>{% endfor %}</tbody></table></section>
+</div>
+{% endblock %}

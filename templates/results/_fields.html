@@ -1,0 +1,2 @@
+<div class="form">{% for f in form %}<div><label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} *{% endif %}</label>{{ f }}{% if f.help_text %}<span class="help">{{ f.help_text }}</span>{% endif %}{{ f.errors }}</div>{% endfor %}</div>
+{% for name, values in choices.items %}<datalist id="list-{{ name }}">{% for v in values %}<option value="{{ v }}">{% endfor %}</datalist>{% endfor %}

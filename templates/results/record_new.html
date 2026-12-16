@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Add a result{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Add a result</h1><p class="muted">If a later Excel file has the same Proposal No and NIM, the file updates this record.</p></div></div>
+{% if error %}<ul class="errorlist"><li>{{ error }}</li></ul>{% endif %}
+<form method="post">{% csrf_token %}
+<div class="form" style="margin-bottom:12px"><div><label for="proposal_no">Proposal No</label><input id="proposal_no" name="proposal_no" value="{{ number }}" maxlength="90"><span class="help">Leave empty if there is none yet</span></div></div>
+{% include "results/_fields.html" %}
+<fieldset><legend>Students</legend><p class="note">For a student already in the data, the NIM is enough.</p>{{ members.management_form }}
+<table class="compact"><thead><tr><th>NIM</th><th>Name</th><th>Prodi</th></tr></thead><tbody>
+{% for m in members %}<tr><td>{{ m.nim }}{{ m.nim.errors }}</td><td>{{ m.name }}{{ m.name.errors }}</td><td>{{ m.program }}{{ m.program.errors }}</td></tr>{% endfor %}</tbody></table></fieldset>
+<p class="actions" style="margin-top:18px"><button class="primary">Add result</button><a href="{% url 'data' %}">Cancel</a></p>
+</form>
+{% endblock %}

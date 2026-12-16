@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Correct {{ proposal.proposal_no }}{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Correct {{ proposal.proposal_no }}</h1><p class="muted">Corrections stay in place when you import a newer file. The original files are not changed.</p></div></div>
+<form method="post">{% csrf_token %}
+{% include "results/_fields.html" %}
+<fieldset><legend>Students</legend><table class="compact"><thead><tr><th>NIM</th><th>Name</th><th>Prodi</th></tr></thead><tbody>
+{% for e in entries %}<tr><td>{{ e.student.nim }}</td><td><input name="name-{{ e.student.nim }}" value="{{ e.student.name }}" size="34" aria-label="Name of {{ e.student.nim }}"></td><td><select name="program-{{ e.student.nim }}" aria-label="Prodi of {{ e.student.nim }}">{% for p in programs %}<option{% if p.code == e.program.code %} selected{% endif %}>{{ p.code }}</option>{% endfor %}</select></td></tr>{% endfor %}</tbody></table></fieldset>
+<p class="actions" style="margin-top:18px"><button class="primary">Save corrections</button><a href="{% url 'record' proposal.proposal_no %}">Cancel</a></p>
+</form>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Simkatmawa{% endblock %}
+{% block content %}
+{% include "_head.html" with title="Simkatmawa" %}
+{% include "_filters.html" %}
+<section><h2>Entries by category, scope and result</h2><p class="note">One team counts once.</p>
+<div class="scroll"><table><thead><tr><th rowspan="2">Kategori Simkatmawa</th>{% for s in scopes %}<th class="edge" style="padding-left:10px" colspan="{{ ranks|length }}">{{ s }}</th>{% endfor %}<th class="edge n" rowspan="2">Wins</th><th class="n" rowspan="2">Entries</th></tr>
+<tr>{% for s in scopes %}{% for code, label in ranks %}<th class="n{% if forloop.first %} edge{% endif %}">{% if code in "123" %}J{{ code }}{% else %}{{ label }}{% endif %}</th>{% endfor %}{% endfor %}</tr></thead>
+<tbody>{% for name, groups, s in table %}<tr><td>{{ name }}</td>{% for g in groups %}{% for v in g %}<td class="n{% if forloop.first %} edge{% endif %}{% if not v %} zero{% endif %}">{{ v }}</td>{% endfor %}{% endfor %}<td class="n edge">{{ s.wins }}</td><td class="n">{{ s.entries }}</td></tr>
+{% empty %}<tr><td>No results in this period.</td></tr>{% endfor %}
+{% if table %}<tr class="total"><td>Total</td>{% for g in total %}{% for v in g %}<td class="n{% if forloop.first %} edge{% endif %}">{{ v }}</td>{% endfor %}{% endfor %}<td class="n edge">{{ all.wins }}</td><td class="n">{{ all.entries }}</td></tr>{% endif %}</tbody></table></div>
+<p class="note">J1, J2, J3 are Juara 1, 2 and 3.</p></section>
+{% endblock %}

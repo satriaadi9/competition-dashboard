@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Import{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Import</h1><p class="muted">Upload the Excel file as you received it. You check the changes before anything is imported.</p></div></div>
+<section><form method="post" enctype="multipart/form-data" class="actions">{% csrf_token %}<input type="file" name="files" accept=".xlsx,.xlsm" multiple required aria-label="Excel files"><button class="primary">Upload and check</button><span class="muted small">.xlsx, up to {{ max_mb }} MB each</span></form></section>
+<section><h2>Files</h2><div class="scroll"><table><thead><tr><th>File</th><th>Data as of</th><th>State</th><th class="n">New</th><th class="n">Changed</th><th>Uploaded</th></tr></thead><tbody>
+{% for b in batches %}<tr><td><a href="{% url 'import_detail' b.pk %}">{{ b.filename }}</a></td><td class="nowrap">{{ b.data_as_of|day }}</td><td>{% if b.status == "draft" %}<b>{{ b.get_status_display }}</b>{% else %}{{ b.get_status_display }}{% endif %}</td><td class="n">{{ b.report.new|default_if_none:"" }}</td><td class="n">{{ b.report.changed|default_if_none:"" }}</td><td class="nowrap">{{ b.uploaded_at|date:"j M Y H:i" }}</td></tr>
+{% empty %}<tr><td colspan="6">No files yet.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

@@ -1,0 +1,8 @@
+<div class="tiles">
+{% for t in tiles %}<div class="tile">
+<div class="muted">{{ t.label }}</div>
+<div class="value">{% if t.is_rate %}{{ t.value|pct }}{% else %}{{ t.value }}{% endif %}</div>
+{% if t.before is not None %}<div class="small">{% if t.is_rate %}<span class="muted">{{ t.before|pct }} in {{ comparison.label }}</span>{% else %}
+{% if comparison.same_stage %}<span class="{% if t.delta > 0 %}up{% elif t.delta < 0 %}down{% endif %}">{{ t.delta|signed }}</span> {% endif %}<span class="muted">from {{ t.before }} in {{ comparison.label }}</span>{% endif %}</div>{% endif %}
+</div>{% endfor %}
+</div>

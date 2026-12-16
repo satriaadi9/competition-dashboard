@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Prodi{% endblock %}
+{% block content %}
+{% include "_head.html" with title="Prodi" %}
+{% include "_filters.html" %}
+{% include "_chart.html" with c=growth id="c-growth" %}
+<section><h2>Prodi in numbers</h2>
+{% if comparison %}<p class="note">Change in wins from {{ comparison.basis }}.{% if comparison.known_on %} Same months in both years. Not final: late results still come in.{% endif %}</p>{% endif %}
+<div class="scroll"><table><thead><tr><th>Prodi</th><th>Faculty</th><th class="n">Wins</th>{% if comparison %}<th class="n">{{ comparison.label }}</th><th class="n">Change</th>{% endif %}<th class="n">Entries</th><th class="n">Win rate</th><th class="n">Students</th><th class="n">Winning students</th>{% if has_heads %}<th class="n">Of active students</th>{% endif %}</tr></thead>
+<tbody>{% for r in table %}<tr><td>{{ r.code }}</td><td class="muted">{{ r.faculty }}</td><td class="n">{{ r.wins }}</td>{% if comparison %}<td class="n">{{ r.before }}</td><td class="n {% if r.diff > 0 %}up{% elif r.diff < 0 %}down{% endif %}">{% if r.diff > 0 %}+{% endif %}{{ r.diff }}</td>{% endif %}<td class="n">{{ r.entries }}</td><td class="n">{{ r.rate|pct }}</td><td class="n">{{ r.students }}</td><td class="n">{{ r.win_students }}</td>{% if has_heads %}<td class="n">{{ r.joined|pct }}</td>{% endif %}</tr>
+{% empty %}<tr><td colspan="9">No results in this period.</td></tr>{% endfor %}</tbody></table></div></section>
+{% include "_chart.html" with c=heat id="c-heat" %}
+<div class="grid">
+{% include "_chart.html" with c=by_batch id="c-batch" %}
+{% if batches %}<section><h2>Batches in numbers</h2><p class="note">A team with several batches counts once for each of them.</p>
+<table><thead><tr><th>Batch</th><th class="n">Students</th><th class="n">Winning students</th><th class="n">Entries</th><th class="n">Wins</th><th class="n">Win rate</th></tr></thead>
+<tbody>{% for name, s in batches %}<tr><td>{{ name }}</td><td class="n">{{ s.students }}</td><td class="n">{{ s.win_students }}</td><td class="n">{{ s.entries }}</td><td class="n">{{ s.wins }}</td><td class="n">{{ s.rate|pct }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+</div>
+{% include "_chart.html" with c=batch_heat id="c-batch-heat" %}
+{% if fields %}
+<section><h2>Win rate by cabang, compared with UC</h2>
+<table class="compact"><thead><tr><th>Cabang</th><th class="n">Entries</th><th class="n">Wins</th><th class="n">Win rate</th><th class="n">UC win rate</th></tr></thead>
+<tbody>{% for f in fields %}<tr><td>{{ f.name|default:"Not stated" }}</td><td class="n">{{ f.entries }}</td><td class="n">{{ f.wins }}</td><td class="n">{{ f.rate|pct }}</td><td class="n">{{ f.uc_rate|pct }}</td></tr>{% endfor %}</tbody></table></section>
+{% endif %}
+{% endblock %}

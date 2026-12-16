@@ -1,0 +1,32 @@
+{% if bar.years %}
+<form class="filters" method="get" hx-get="{{ request.path }}" hx-target="body" hx-push-url="true" hx-trigger="change">
+{% if not hide_period %}<label>Year<select name="year" id="f-year">
+{% for y, label in bar.year_options %}<option value="{{ y }}"{% if y == bar.filters.year %} selected{% endif %}>{{ label }}</option>{% endfor %}
+<option value="all"{% if not bar.filters.year %} selected{% endif %}>All years</option></select></label>
+{% if bar.filters.year %}
+<label>Period<select name="span" id="f-span">
+{% for v, label in bar.spans %}<option value="{{ v }}"{% if v == bar.filters.span %} selected{% endif %}>{{ label }}</option>{% endfor %}
+<option value="custom"{% if bar.filters.span == "custom" %} selected{% endif %}>Choose dates</option>
+<optgroup label="One month">{% for v, label in bar.month_options %}<option value="{{ v }}"{% if v == bar.filters.span %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup></select></label>
+{% if bar.filters.span == "custom" %}
+<label>From<input type="date" name="from" id="f-from" value="{{ bar.filters.start|date:'Y-m-d' }}"></label>
+<label>To<input type="date" name="to" id="f-to" value="{{ bar.filters.end|date:'Y-m-d' }}"></label>
+{% endif %}{% endif %}{% endif %}
+{% if bar.unit_options %}
+<label>Prodi or faculty<select name="unit" id="f-unit"><option value="">All</option>
+<optgroup label="Prodi">{% for v, label in bar.unit_options.programs %}<option value="{{ v }}"{% if v == bar.unit %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>
+<optgroup label="Faculty">{% for v, label in bar.unit_options.faculties %}<option value="{{ v }}"{% if v == bar.unit %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup></select></label>
+{% endif %}
+{% for name, label, options, chosen in bar.dimension_options %}{% if options %}
+<label>{{ label }}<select name="{{ name }}" id="f-{{ name }}"><option value="">All</option>
+{% for v in options %}<option value="{{ v }}"{% if v == chosen %} selected{% endif %}>{{ v|short }}</option>{% endfor %}</select></label>
+{% endif %}{% endfor %}
+{% if bar.with_rank %}
+<label>Result<select name="rank" id="f-rank"><option value="">All</option><option value="win"{% if bar.filters.rank == "win" %} selected{% endif %}>Juara 1-3</option>
+{% for v, label in ranks %}<option value="{{ v }}"{% if v == bar.filters.rank %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+{% endif %}
+{% if search %}<input type="hidden" name="q" value="{{ search }}">{% endif %}
+<noscript><button>Apply</button></noscript>
+<a class="button" href="{{ request.path }}">Reset</a>
+</form>
+{% endif %}

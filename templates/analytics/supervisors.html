@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Supervisors{% endblock %}
+{% block content %}
+{% include "_head.html" with title="Supervisors" %}
+{% include "_filters.html" %}
+{% include "_chart.html" with c=load id="c-load" %}
+<section><h2>All supervisors</h2><p class="note">{{ total }} supervisors. The same person as supervisor 1 and 2 counts once.</p>
+{% include "_search.html" with hint="Supervisor name" %}
+<div class="scroll"><table><thead><tr><th>Name</th><th class="n">Entries</th><th class="n">Wins</th><th class="n">Win rate</th><th class="n">Students</th><th>Mostly in</th></tr></thead>
+<tbody>{% for s in people %}<tr><td>{{ s.name }}{% if s.administrative %} <span class="tag">administrative</span>{% endif %}</td><td class="n">{{ s.entries }}</td><td class="n">{{ s.wins }}</td><td class="n">{{ s.rate|pct }}</td><td class="n">{{ s.students }}</td><td class="muted">{{ s.fields }}</td></tr>
+{% empty %}<tr><td colspan="6">No supervisors found.</td></tr>{% endfor %}</tbody></table></div>
+{% include "_pager.html" with p=people %}</section>
+{% endblock %}

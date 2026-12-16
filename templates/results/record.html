@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ proposal.proposal_no }}{% endblock %}
+{% block content %}
+<div class="top"><div><h1>{{ proposal.competition.name }}</h1><p class="muted">{{ proposal.proposal_no }}. {{ proposal.status|short|default:"No result stated" }}.</p></div>
+{% if viewer.is_superadmin %}<div class="actions"><a class="button" href="{% url 'record_edit' proposal.proposal_no %}">Correct this record</a></div>{% endif %}</div>
+<div class="two">
+<section><h2>Team</h2><table><thead><tr><th>Name</th><th>NIM</th><th>Prodi</th></tr></thead><tbody>
+{% for e in entries %}<tr><td><a href="{% url 'student' e.student.nim %}">{{ e.student.name }}</a></td><td>{{ e.student.nim }}</td><td>{{ e.program.code }}</td></tr>{% endfor %}</tbody></table>
+{% if hidden %}<p class="small muted" style="margin-top:6px">+{{ hidden }} from other prodi</p>{% endif %}</section>
+<section><h2>Details</h2><dl class="facts">
+<dt>Dates</dt><dd>{{ proposal.start_date|day }} to {{ proposal.end_date|day }}</dd>
+<dt>Organizer</dt><dd>{{ proposal.organizer|default:"–" }}</dd>
+<dt>Scope</dt><dd>{{ proposal.scope|short|default:"–" }}</dd>
+<dt>Cabang</dt><dd>{{ proposal.field|default:"–" }}</dd>
+<dt>Simkatmawa</dt><dd>{{ proposal.simkatmawa|default:"–" }}</dd>
+<dt>Category</dt><dd>{{ proposal.category|default:"–" }}</dd>
+<dt>Bentuk</dt><dd>{{ proposal.form|default:"–" }}</dd>
+<dt>Participant</dt><dd>{{ proposal.participant|default:"–" }}</dd>
+<dt>Represent</dt><dd>{{ proposal.represent|default:"–" }}</dd>
+<dt>Periode</dt><dd>{{ proposal.periode|default:"–" }}</dd>
+<dt>Credit point</dt><dd>{{ proposal.credit|default_if_none:"–" }}</dd>
+<dt>Supervisors</dt><dd>{{ proposal.supervisor1|default:"–" }}{% if proposal.supervisor2 and proposal.supervisor2 != proposal.supervisor1 %}, {{ proposal.supervisor2 }}{% endif %}</dd>
+<dt>Files</dt><dd>{% link proposal.link "Competition page" %}{% if proposal.certificate %}, {% link proposal.certificate "Certificate" %}{% endif %}{% if proposal.assignment %}, {% link proposal.assignment "Assignment letter" %}{% endif %}{% if proposal.documentation %}, {% link proposal.documentation "Documentation" %}{% endif %}</dd>
+</dl></section></div>
+{% if overrides %}<section><h2>Your corrections</h2><table class="compact"><thead><tr><th>Field</th><th>NIM</th><th>In the files</th><th>Corrected to</th><th>By</th><th></th></tr></thead><tbody>
+{% for o in overrides %}<tr><td>{{ o.label }}</td><td>{{ o.nim|default:"–" }}</td><td>{{ o.import_value|default:"empty" }}{% if o.file_disagrees %}<br><span class="tag bad">a newer file says something else</span>{% endif %}</td><td>{{ o.value|default:"empty" }}</td><td>{{ o.by|default:"–" }}, {{ o.at|day }}</td><td><form class="inline" method="post" action="{% url 'override_remove' o.pk %}">{% csrf_token %}<button class="linkish">Use the file value</button></form></td></tr>{% endfor %}</tbody></table></section>{% endif %}
+{% if sources %}<section><h2>Where this comes from</h2><div class="scroll"><table class="compact"><thead><tr><th>File</th><th>Sheet</th><th class="n">Row</th><th>Data as of</th><th>State</th></tr></thead><tbody>
+{% for s in sources %}<tr><td><a href="{% url 'import_detail' s.sheet.batch_id %}">{{ s.sheet.batch.filename }}</a></td><td>{{ s.sheet.name }}</td><td class="n">{{ s.row_no }}</td><td class="nowrap">{{ s.sheet.batch.data_as_of|day }}</td><td>{{ s.sheet.batch.get_status_display }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_head.html" with title="Overview" %}
+{% include "_filters.html" %}
+{% if bar.years %}
+{% include "_tiles.html" %}
+{% if comparison %}<p class="note">Compared with {{ comparison.basis }}.{% if late %} Those same months had {{ late.known }} wins then and {{ late.final }} once late results were in, so expect this year's numbers to rise too.{% endif %}{% if forecast %} Forecast for {{ forecast.horizon|day }}: {{ forecast.expected }} wins, between {{ forecast.low }} and {{ forecast.high }}. <a href="{% url 'forecast' %}{% if qs %}?{{ qs }}{% endif %}">See the forecast</a>{% endif %}</p>{% endif %}
+<div class="grid">
+{% include "_chart.html" with c=monthly id="c-monthly" %}
+{% include "_chart.html" with c=entries_monthly id="c-entries" %}
+{% include "_chart.html" with c=by_prodi id="c-prodi" %}
+{% include "_chart.html" with c=by_field id="c-field" %}
+{% include "_chart.html" with c=by_batch id="c-batch" %}
+{% include "_chart.html" with c=by_scope id="c-scope" %}
+</div>
+<div class="two">
+{% include "_ranks.html" %}
+{% if faculties %}
+<section><h2>Faculties</h2><p class="note">A team from several faculties counts once for each of them.</p>
+<div class="scroll"><table><thead><tr><th>Faculty</th><th class="n">Wins</th><th class="n">Entries</th><th class="n">Win rate</th></tr></thead><tbody>
+{% for name, s in faculties %}<tr><td>{{ name }}</td><td class="n">{{ s.wins }}</td><td class="n">{{ s.entries }}</td><td class="n">{{ s.rate|pct }}</td></tr>{% endfor %}</tbody></table></div></section>
+{% endif %}
+{% if benchmark %}
+<section><h2>Compared with all of UC</h2><p class="note">Totals for the whole university, same period and filters.</p>
+<table><thead><tr><th></th><th class="n">{{ bar.unit_title }}</th><th class="n">All UC</th></tr></thead><tbody>
+<tr><td>Entries</td><td class="n">{{ benchmark.mine.entries }}</td><td class="n">{{ benchmark.uc.entries }}</td></tr>
+<tr><td>Wins</td><td class="n">{{ benchmark.mine.wins }}</td><td class="n">{{ benchmark.uc.wins }}</td></tr>
+<tr><td>Win rate</td><td class="n">{{ benchmark.mine.rate|pct }}</td><td class="n">{{ benchmark.uc.rate|pct }}</td></tr>
+<tr><td>Students taking part</td><td class="n">{{ benchmark.mine.students }}</td><td class="n">{{ benchmark.uc.students }}</td></tr>
+<tr><td>Winning students</td><td class="n">{{ benchmark.mine.win_students }}</td><td class="n">{{ benchmark.uc.win_students }}</td></tr>
+</tbody></table></section>
+{% endif %}
+</div>
+{% endif %}
+{% endblock %}

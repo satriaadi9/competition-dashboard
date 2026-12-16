@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Log{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Log</h1><p class="muted">Who changed, exported or tried to sign in.</p></div></div>
+<div class="scroll"><table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Subject</th><th>Detail</th></tr></thead><tbody>{% for a in page %}<tr><td class="nowrap">{{ a.at|date:"j M Y H:i" }}</td><td>{{ a.actor }}</td><td class="nowrap">{{ a.action }}</td><td>{{ a.target }}</td><td class="muted">{{ a.detail }}</td></tr>{% empty %}<tr><td colspan="5">Nothing yet.</td></tr>{% endfor %}</tbody></table></div>
+{% include "_pager.html" with p=page %}
+{% endblock %}

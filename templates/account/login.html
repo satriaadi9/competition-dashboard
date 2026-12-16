@@ -1,0 +1,11 @@
+{% extends "bare.html" %}{% load socialaccount %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<h1>UC competition dashboard</h1>
+<p class="muted">Use your Universitas Ciputra Google account.</p>
+{% if google_ready %}
+<form method="post" action="{% provider_login_url 'google' %}">{% csrf_token %}<button class="primary">Sign in with Google</button></form>
+{% else %}
+<p>Google sign-in is not set up yet. Fill in <b>GOOGLE_CLIENT_ID</b> and <b>GOOGLE_CLIENT_SECRET</b> in the .env file. The README has the steps.</p>
+{% endif %}
+{% endblock %}

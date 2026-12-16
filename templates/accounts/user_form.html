@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ edited|default:"Add a user" }}{% endblock %}
+{% block content %}
+<div class="top"><div><h1>{% if edited %}{{ edited.email }}{% else %}Add a user{% endif %}</h1></div></div>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+<div class="form"><div><label for="id_email">Google email</label>{{ form.email }}{{ form.email.errors }}</div><div><label for="id_full_name">Name</label>{{ form.full_name }}<span class="help">Filled in at the first sign-in if empty</span></div><div><label for="id_role">Role</label>{{ form.role }}</div></div>
+<p style="margin-top:10px"><label class="check">{{ form.is_active }} Can sign in</label></p>
+<fieldset><legend>Prodi a viewer can see</legend><div class="checks">{% for c in form.programs %}<label>{{ c.tag }} {{ c.choice_label }}</label>{% empty %}<span class="muted">Import a file first, then the prodi appear here.</span>{% endfor %}</div></fieldset>
+<fieldset><legend>Whole faculties a viewer can see</legend><div class="checks long">{% for c in form.faculties %}<label>{{ c.tag }} {{ c.choice_label }}</label>{% endfor %}</div></fieldset>
+<p class="actions" style="margin-top:18px"><button class="primary">Save</button><a href="{% url 'user_list' %}">Cancel</a></p></form>
+{% if edited and edited != request.user %}<form method="post" action="{% url 'user_delete' edited.pk %}" data-confirm="Remove {{ edited.email }}?">{% csrf_token %}<button class="danger">Remove this user</button></form>{% endif %}
+{% endblock %}
