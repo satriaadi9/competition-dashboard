@@ -177,9 +177,10 @@ details.step summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .receipt td.n + td:not(.n) { padding-left: 5px; }
 .receipt tr:not(.sum) td:is(:nth-child(1), :nth-child(2), :nth-child(5), :nth-child(6), :nth-child(7), :nth-child(8), :nth-child(11), :nth-child(15)) { text-align: center; }
 .signing { margin-top: 22px; break-inside: avoid; }
-.signers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.signers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; }
 .signers .space { margin-bottom: 64px; }
-.signers > div, .signing > p { text-align: center; }
+.signers > *, .signing > p { text-align: center; max-width: none; }
+.signers .both { grid-column: span 2; }
 .signing > p { max-width: none; width: calc((100% - 48px) / 3); }
 
 /* The report is drawn at A4 width on screen too, so paper looks the same. */

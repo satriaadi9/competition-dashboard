@@ -351,8 +351,8 @@ def _document(request):
         "sheet": sheet, "rows": _rows(shown), "dates": request.GET.get("dates") == "1", "total": sum(x.amount for x in shown),
         "title": ["TANDA TERIMA DANA APRESIASI", "PEMENANG LOMBA / KOMPETISI", f"PRODI {sheet.program.code}", sheet.name.upper()],
         "place": f"{shared.city}, {date.day} {MONTHS[date.month - 1]} {date.year}",
-        "signatures": [("Dibuat oleh,", signers.maker_name, signers.maker_title), ("Disetujui oleh,", signers.head_name, signers.head_title),
-                       ("", shared.affairs_name, shared.affairs_title)],
+        # "Disetujui oleh" stands in the middle above the last two.
+        "signatures": [(signers.maker_name, signers.maker_title), (signers.head_name, signers.head_title), (shared.affairs_name, shared.affairs_title)],
     }  # fmt: skip
 
 
