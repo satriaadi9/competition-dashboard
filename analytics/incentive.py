@@ -7,7 +7,7 @@ from fractions import Fraction
 
 from imports.rebuild import academic_year
 
-from .models import IncentiveRules, SemesterDates
+from .models import IncentiveRules, Payout, SemesterDates
 
 KINDS = [("individual", "Individual"), ("team", "Team")]
 LEVELS = [("dikti", "Dikti"), ("international", "International"), ("national", "National"), ("regional", "Regional")]
@@ -25,6 +25,8 @@ class Win:
     size: int  # whole team, also members the viewer may not see
     members: list
     semester: str  # odd or even
+    year: int
+    excluded: bool = False  # this way of taking part gets no incentive
 
     @property
     def each(self):
@@ -45,6 +47,7 @@ class _Year:
         self.rules = IncentiveRules.for_year(year)
         self.dates = SemesterDates.for_year(year)
         words = [re.escape(w.strip()) for w in self.rules.dikti.splitlines() if w.strip()]
+        self.excluded = {v.casefold() for v in self.rules.excluded}
         self.dikti = re.compile(rf"(?<!\w)(?:{'|'.join(words)})(?!\w)", re.IGNORECASE) if words else None
 
     def level(self, row):
@@ -68,11 +71,42 @@ def winners(rows, sizes):
         told = (r.participant or "").lower()
         kind = "team" if told.startswith("team") or (not told and size > 1) else "individual"
         level = y.level(r)
+        excluded = (r.represent or "").strip().casefold() in y.excluded
+        amount = 0 if excluded else y.rules.amount(kind, level, r.rank)
         found.append(Win(
-            number, r.competition, r.end, r.rank, kind, level, y.rules.amount(kind, level, r.rank), size, members,
-            "odd" if y.dates.odd_start <= r.end <= y.dates.odd_end else "even",
+            number, r.competition, r.end, r.rank, kind, level, amount, size, members,
+            "odd" if y.dates.odd_start <= r.end <= y.dates.odd_end else "even", year, excluded,
         ))  # fmt: skip
     return sorted(found, key=lambda w: (-w.end.toordinal(), w.proposal_no))
+
+
+@dataclass
+class Line:
+    """One student in one paid win: one row of a receipt."""
+
+    win: Win
+    member: object
+    payout: object = None
+
+    @property
+    def key(self):
+        return f"{self.win.proposal_no}|{self.member.nim}"
+
+    @property
+    def amount(self):
+        return round(self.win.each)
+
+    @property
+    def changed(self):
+        return self.payout is not None and self.payout.amount != self.amount
+
+
+def lines(wins):
+    """Every student who should receive money, oldest competition first, with the transfer if there was one."""
+    paid = [w for w in wins if w.amount]
+    done = {(p.proposal_no, p.nim): p for p in Payout.objects.filter(proposal_no__in=[w.proposal_no for w in paid])}
+    found = [Line(w, m, done.get((w.proposal_no, m.nim))) for w in paid for m in w.members]
+    return sorted(found, key=lambda x: (x.win.end, x.win.proposal_no, x.member.nim))
 
 
 def per_program(wins):

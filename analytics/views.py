@@ -493,7 +493,13 @@ def incentive(request):
     bar, wins, kind = incentive_wins(request)
     prodi = money.per_program(wins)
     paid = [w for w in wins if w.amount]
-    total = {k: sum(p[k] for p in prodi) for k in ("individual", "team", "odd", "even", "total")}
+    sent = defaultdict(int)
+    for line in money.lines(wins):
+        if line.payout:
+            sent[line.member.program] += line.payout.amount
+    for p in prodi:
+        p["sent"] = sent[p["code"]]
+    total = {k: sum(p[k] for p in prodi) for k in ("individual", "team", "odd", "even", "total", "sent")}
     million = lambda v: round(float(v) / 1_000_000, 1)  # noqa: E731
     shown = [p for p in prodi if p["total"]]
     by_prodi = by_month = None
@@ -516,7 +522,7 @@ def incentive(request):
         )  # fmt: skip
     return page(
         request, "analytics/incentive.html", bar, prodi=prodi, total=total, paid=len(paid), wins=len(wins),
-        unpaid=len(wins) - len(paid), dikti=sum(w.level == "dikti" for w in wins), rules=money.per_rule(paid),
+        excluded=sum(w.excluded for w in wins), unpaid=sum(not w.amount and not w.excluded for w in wins), dikti=sum(w.level == "dikti" for w in wins), rules=money.per_rule(paid),
         by_prodi=by_prodi, by_month=by_month, ranks=RANKS[:3], kinds=money.KINDS, kind=kind,
         levels=dict(money.LEVELS), mixed=any(w.size > len(w.members) for w in paid),
         page=Paginator(paid, 50).get_page(request.GET.get("page")),

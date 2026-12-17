@@ -74,12 +74,17 @@ DEFAULT_AMOUNTS = {
 DEFAULT_DIKTI = "Puspresnas\nPusat Prestasi Nasional\nBalai Pengembangan Talenta Indonesia\nBelmawa\nDitjen Dikti\nKemdiktisaintek\nKemendikbud\nKemdikbud"
 
 
+def usual_excluded():
+    return ["Individu (Eksternal)"]
+
+
 class IncentiveRules(models.Model):
     """Amounts from one academic year on, until a later year has its own."""
 
     year = models.PositiveIntegerField(unique=True)
     amounts = models.JSONField(default=dict)
     dikti = models.TextField(blank=True)
+    excluded = models.JSONField(default=usual_excluded, blank=True)  # values of Represent that get nothing
 
     @classmethod
     def usual(cls, year):
@@ -91,3 +96,56 @@ class IncentiveRules(models.Model):
 
     def amount(self, kind, level, rank):
         return int(self.amounts.get(f"{kind}-{level}-{rank}", 0))
+
+
+class BankAccount(models.Model):
+    """Where a student receives money. Keyed by NIM, because student rows are rebuilt on every import."""
+
+    nim = models.CharField(max_length=40, unique=True)
+    bank = models.CharField(max_length=60, blank=True)
+    number = models.CharField(max_length=30, blank=True)
+    holder = models.CharField(max_length=200, blank=True)
+    whatsapp = models.CharField(max_length=20, blank=True)
+
+
+class Payout(models.Model):
+    """One transfer to one student for one win. Keeps the amount and place in the books of that moment."""
+
+    proposal_no = models.CharField(max_length=100)
+    nim = models.CharField(max_length=40)
+    amount = models.PositiveBigIntegerField()
+    on = models.DateField()
+    program = models.CharField(max_length=60)
+    year = models.PositiveIntegerField()
+    semester = models.CharField(max_length=4)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["proposal_no", "nim"], name="paid_once")]
+
+
+class ReceiptSettings(models.Model):
+    """The signature that is the same for every prodi. There is one row."""
+
+    city = models.CharField("City", max_length=60, default="Surabaya")
+    affairs_name = models.CharField("Student Affairs: name", max_length=200, blank=True)
+    affairs_title = models.CharField("Student Affairs: position", max_length=200, default="Head, Student Affairs")
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class ReceiptSigners(models.Model):
+    """The signatures of one prodi."""
+
+    program = models.OneToOneField("catalog.Program", on_delete=models.CASCADE)
+    maker_name = models.CharField("Made by: name", max_length=200, blank=True)
+    maker_title = models.CharField("Made by: position", max_length=200, blank=True)
+    head_name = models.CharField("Head of prodi: name", max_length=200, blank=True)
+    head_title = models.CharField("Head of prodi: position", max_length=200, blank=True)
+
+    @classmethod
+    def of(cls, program):
+        return cls.objects.filter(program=program).first() or cls(
+            program=program, maker_title=f"Koordinator Prestasi {program.code}", head_title=f"Head, {program.code}"
+        )

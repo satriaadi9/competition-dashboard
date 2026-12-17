@@ -8,6 +8,7 @@ from accounts import views as accounts
 from analytics import views as analytics
 from catalog import views as catalog
 from imports import views as imports
+from reports import receipts
 from reports import views as reports
 from results import views as results
 
@@ -21,6 +22,9 @@ urlpatterns = [
     path("simkatmawa/", analytics.simkatmawa, name="simkatmawa"),
     path("incentive/", analytics.incentive, name="incentive"),
     path("incentive/export/", reports.incentive_export, name="incentive_export"),
+    path("incentive/receipts/", receipts.receipts, name="receipts"),
+    path("incentive/receipts/print/", receipts.receipt_print, name="receipt_print"),
+    path("incentive/receipts/export/", receipts.receipt_export, name="receipt_export"),
     path("recommendations/", analytics.recommendations, name="recommendations"),
     path("forecast/", analytics.forecast_page, name="forecast"),
     path("data/", analytics.data, name="data"),

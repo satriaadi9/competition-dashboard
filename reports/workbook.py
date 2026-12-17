@@ -6,8 +6,9 @@ from collections import defaultdict
 
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
-from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.properties import PageSetupProperties
 
 from analytics.incentive import KINDS, LEVELS, per_program
 from analytics.metrics import group, summary
@@ -146,4 +147,62 @@ def incentive_workbook(wins):
     sheet("Per student", (18, 16, 30, 10, 36, 44, 12, 10, 10, 12, 14, 10, 16, 16),
           ["Proposal No", "NIM", "Name", "Prodi", "Faculty", "Competition", "End date", "Semester", "Result", "Type", "Level",
            "Team size", "Prize", "Part of this student"], rows, (12, 13))  # fmt: skip
+    return _save(book)
+
+
+def receipt_workbook(document):
+    """The receipt of one prodi and semester, laid out for signing."""
+    book = Workbook()
+    ws = book.active
+    ws.title = "Tanda Terima"
+    thin = Side(style="thin")
+    box = Border(left=thin, right=thin, top=thin, bottom=thin)
+    middle = Alignment(vertical="center", wrap_text=True)
+    centre = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+    def put(row, column, value, alignment=middle, font=None, border=None, fmt=None):
+        cell = ws.cell(row, column, value)
+        if isinstance(value, str):
+            cell.data_type = "s"  # text must never run as a formula
+            cell.number_format = "@"
+        cell.alignment = alignment
+        if font:
+            cell.font = font
+        if border:
+            cell.border = border
+        if fmt:
+            cell.number_format = fmt
+
+    ws.merge_cells("A1:D1")
+    put(1, 1, "\n".join(document["title"]), font=BOLD)
+    ws.row_dimensions[1].height = 62
+    head = ["No", "NIM", "Nama Mahasiswa", "Competition Name", "Level", "Participation", "Status", "# of Team Members", "Max. Rp / team",
+            "Received Total", "Bank Name", "Account No.", "Account Holder Name", "Nomor WA", "Transferred"]  # fmt: skip
+    for i, (label, width) in enumerate(zip(head, (5, 16, 26, 36, 14, 13, 16, 10, 14, 14, 12, 17, 26, 18, 13)), start=1):
+        put(3, i, label, centre, BOLD, box)
+        ws.column_dimensions[get_column_letter(i)].width = width
+    ws.row_dimensions[3].height = 32
+    at = 3
+    for r in document["rows"]:
+        at += 1
+        x, a = r["line"], r["account"]
+        values = [r["no"], x.member.nim, x.member.name, x.win.name, x.member.scope, dict(KINDS)[x.win.kind], f"Juara {x.win.rank}", x.win.size,
+                  x.win.amount, x.amount, a["bank"], a["number"], a["holder"], a["whatsapp"], f"{x.payout.on:%d-%m-%Y}" if x.payout else ""]  # fmt: skip
+        for i, value in enumerate(values, start=1):
+            put(at, i, value, centre if i in (1, 5, 8, 11, 15) else middle, None, box, '"Rp"#,##0' if i in (9, 10) else None)
+        ws.row_dimensions[at].height = 32
+    at += 1
+    put(at, 9, "Total", middle, BOLD, box)
+    put(at, 10, document["total"], middle, BOLD, box, '"Rp"#,##0')
+    plain = Alignment(vertical="center")
+    put(at + 2, 4, document["place"], plain)
+    for column, (label, name, position) in zip((4, 8, 12), document["signatures"]):
+        put(at + 4, column, label, plain)
+        put(at + 9, column, name or "(" + "." * 40 + ")", plain)
+        put(at + 10, column, position, plain)
+    ws.freeze_panes = "D4"
+    ws.page_setup.orientation, ws.page_setup.paperSize = "landscape", ws.PAPERSIZE_A4
+    ws.page_setup.fitToHeight = 0
+    ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+    ws.print_title_rows = "3:3"
     return _save(book)

@@ -1,15 +1,20 @@
 """Incentive amounts, and competitions that should come back soon."""
 
 import datetime as dt
+import io
 import tempfile
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from openpyxl import load_workbook
 
 from analytics.incentive import per_program, winners
-from analytics.models import DEFAULT_AMOUNTS, IncentiveRules, RuleSettings
+from accounts.models import AuditLog, User
+from analytics.models import DEFAULT_AMOUNTS, BankAccount, IncentiveRules, Payout, RuleSettings
 from analytics.recommend import add_months, event_key, to_prepare
+from catalog.models import Program
+from imports.rebuild import rebuild
 from results.access import Row
 
 from .base import import_file, row, simple, superadmin
@@ -35,6 +40,13 @@ class IncentiveTest(TestCase):
         self.assertEqual(self.amount(competition="Belmawa Cup", participant="Team", rank="2"), 3_500_000)
         self.assertEqual(self.amount(organizer="Himapuspresnasional"), 1_500_000)  # whole words only
         self.assertEqual(winners([win(rank="F")], {}), [])
+
+    def test_external_individuals_get_nothing(self):
+        self.assertEqual(self.amount(represent="Individu (Eksternal)"), 0)
+        self.assertEqual(self.amount(represent="individu (eksternal)", organizer="Belmawa"), 0)
+        self.assertEqual(self.amount(represent="UKM"), 1_500_000)
+        IncentiveRules.objects.create(year=2026, amounts=DEFAULT_AMOUNTS, excluded=["UKM"])
+        self.assertEqual((self.amount(represent="Individu (Eksternal)"), self.amount(represent="UKM")), (1_500_000, 0))
 
     def test_team_prize_is_shared_between_prodi(self):
         rows = [win(nim="a"), win(nim="b"), win(nim="c", program="VCD")]
@@ -104,3 +116,94 @@ class PrepareTest(TestCase):
     def test_end_of_february(self):
         self.assertEqual(add_months(dt.date(2028, 2, 29), 12), dt.date(2029, 2, 28))
         self.assertEqual(add_months(dt.date(2026, 12, 31), 2), dt.date(2027, 2, 28))
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class ReceiptTest(TestCase):
+    A, B, C = "0306012410001", "0306012410002", "0206012410003"
+    LINE = f"T1|{A}"
+
+    def setUp(self):
+        vcd = {"Major": "VCD", "Faculty": "Fakultas Industri Kreatif"}
+        import_file(simple([row("T1", self.A), row("T1", self.B), row("T1", self.C, **vcd), row("T2", self.A)]))
+        self.client.force_login(superadmin(), BACKEND)
+        self.psy = Program.objects.get(code="PSY")
+        self.query = f"?year=2026&semester=odd&unit=p-{self.psy.pk}"
+        self.url = reverse("receipts") + self.query
+
+    def save(self, paid=(), **account):
+        typed = {"bank": "BCA", "number": "0011 122-233", "holder": "Parent Name", "whatsapp": "'0800 0001-111", **account}
+        return self.client.post(self.url, {
+            "part": "lines", "line": [f"T1|{self.A}", f"T1|{self.B}", f"T2|{self.A}"], "paid": list(paid), "on": "2026-12-01",
+            **{f"{k}-{self.A}": v for k, v in typed.items()}})  # fmt: skip
+
+    def test_lines_and_shares(self):
+        rows = self.client.get(self.url).context["rows"]
+        self.assertEqual([(r["line"].key, r["line"].amount, r["same_as"]) for r in rows],
+                         [(f"T1|{self.A}", 1_000_000, None), (f"T1|{self.B}", 1_000_000, None), (f"T2|{self.A}", 1_500_000, 1)])  # fmt: skip
+        table = self.client.get(reverse("receipts") + "?year=2026&semester=odd").context["table"]
+        self.assertEqual({t["program"].code: t["total"] for t in table}, {"PSY": 3_500_000, "VCD": 1_000_000})
+        self.assertEqual(self.client.get(reverse("receipts") + "?year=2026&semester=even").context["table"], [])
+
+    def test_accounts_and_transfers_are_kept(self):
+        self.assertEqual(self.save([self.LINE]).status_code, 302)
+        rebuild()  # an import rebuilds the student tables
+        account = BankAccount.objects.get()
+        self.assertEqual((account.nim, account.number, account.whatsapp), (self.A, "0011122233", "08000001111"))
+        paid = Payout.objects.get()
+        self.assertEqual((paid.amount, str(paid.on)), (1_000_000, "2026-12-01"))
+        self.assertEqual(self.client.get(reverse("incentive")).context["total"]["sent"], 1_000_000)
+        self.save([self.LINE])  # saving again changes nothing
+        self.assertEqual(Payout.objects.get().pk, paid.pk)
+        self.save([])
+        self.assertFalse(Payout.objects.exists())
+
+    def test_bank_details_are_never_in_the_log(self):
+        self.save([self.LINE])
+        log = " ".join(f"{a.target} {a.detail}" for a in AuditLog.objects.all())
+        self.assertIn("1 changed", log)
+        for secret in ("0011122233", "Parent Name", "08000001111"):
+            self.assertNotIn(secret, log)
+
+    def test_wrong_input_saves_nothing_and_stays_on_screen(self):
+        response = self.save([self.LINE], number="12AB5678")
+        self.assertContains(response, "may only have digits")
+        self.assertContains(response, "12AB5678")
+        self.assertFalse(BankAccount.objects.exists() or Payout.objects.exists())
+
+    def test_a_transfer_keeps_its_amount_when_rules_change(self):
+        self.save([self.LINE])
+        IncentiveRules.objects.create(year=2026, amounts={**DEFAULT_AMOUNTS, "team-national-1": 6_000_000})
+        self.assertContains(self.client.get(self.url), "Rp 1.000.000 was sent")
+        IncentiveRules.objects.update(amounts={})
+        self.assertEqual(len(self.client.get(self.url).context["orphans"]), 1)
+
+    def test_signatures_print_and_excel(self):
+        self.save([self.LINE], holder="=1+1")
+        self.client.post(self.url, {"part": "signers", "maker_name": "Maker One", "maker_title": "Koordinator", "head_name": "Head Two",
+                                    "head_title": "Head", "affairs_name": "Affairs Three", "affairs_title": "Head, SA", "city": "Surabaya"})  # fmt: skip
+        page = self.client.get(reverse("receipt_print") + self.query + "&date=2026-03-10")
+        for text in ("SEMESTER GASAL 2026/2027", "PRODI PSY", "Surabaya, 10 Maret 2026", "Maker One", "Head Two", "Affairs Three", "0011122233"):
+            self.assertContains(page, text)
+        ws = load_workbook(io.BytesIO(self.client.get(reverse("receipt_export") + self.query).content)).active
+        self.assertEqual([ws.cell(4, c).value for c in (2, 10, 12)], [self.A, 1_000_000, "0011122233"])
+        self.assertEqual((ws["M4"].value, ws["M4"].data_type), ("=1+1", "s"))
+        counts = [len(self.client.get(reverse("receipt_print") + self.query + f"&only={o}").context["rows"]) for o in ("", "sent", "open")]
+        self.assertEqual(counts, [3, 1, 2])
+        other = Program.objects.get(code="VCD")
+        page = self.client.get(reverse("receipts") + f"?year=2026&semester=odd&unit=p-{other.pk}")
+        self.assertNotContains(page, "Maker One")
+        self.assertContains(page, "Affairs Three")
+
+    def test_only_superadmins(self):
+        self.save([self.LINE])
+        viewer = User.objects.create_user("psy@example.test")
+        viewer.scopes.create(program=self.psy)
+        self.client.post(reverse("view_as", args=[viewer.pk]))
+        for step in ("viewing as", "signed in"):
+            for name in ("receipts", "receipt_print", "receipt_export"):
+                self.assertEqual(self.client.get(reverse(name) + self.query).status_code, 403, step)
+            self.assertEqual(self.save([]).status_code, 403)
+            self.assertNotContains(self.client.get(reverse("incentive")), "0011122233")
+            self.client.force_login(viewer, BACKEND)
+        self.assertEqual(Payout.objects.count(), 1)

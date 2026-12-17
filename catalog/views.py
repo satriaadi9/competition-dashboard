@@ -14,6 +14,7 @@ from analytics.models import DEFAULT_AMOUNTS, IncentiveRules, RuleSettings, Seme
 from imports.mapping import LABELS
 from imports.models import ColumnMapping
 from imports.rebuild import rebuild
+from results.access import visible_entries
 
 from .models import ActiveStudents, Alias, Program, Supervisor
 
@@ -139,7 +140,7 @@ def settings_page(request):
                 amounts, wrong = read_amounts(request.POST)
                 if not wrong:
                     dikti = request.POST.get("dikti", "").strip()[:5000]
-                    IncentiveRules.objects.update_or_create(year=year, defaults={"amounts": amounts, "dikti": dikti})
+                    IncentiveRules.objects.update_or_create(year=year, defaults={"amounts": amounts, "dikti": dikti, "excluded": request.POST.getlist("excluded")[:50]})
             if wrong:
                 messages.error(request, f"Not saved. Type a whole amount in rupiah for: {'; '.join(wrong)}.")
             else:
@@ -173,6 +174,8 @@ def settings_page(request):
             messages.success(request, f"Active students for {year_label(year)} saved.")
             return redirect(f"{request.path}?year={year}")
     incentive = IncentiveRules.for_year(year) if year else None
+    used = visible_entries(request.viewer).order_by().values_list("proposal__represent", flat=True).distinct()
+    represents = [(v, v in incentive.excluded) for v in sorted({v for v in used if v} | set(incentive.excluded))] if incentive else []
     grids = incentive and [
         (label, [(f"Juara {r}", [(f"{kind}-{level}-{r}", incentive.amount(kind, level, r), name) for level, name in LEVELS]) for r in "123"])
         for kind, label in KINDS
@@ -183,5 +186,5 @@ def settings_page(request):
     return render(
         request, "catalog/settings.html",
         {"form": form, "dates": dates, "programs": programs, "year": year,
-         "incentive": incentive, "grids": grids, "levels": [name for _, name in LEVELS], "years": [(y, year_label(y)) for y in years]},
+         "incentive": incentive, "grids": grids, "represents": represents, "levels": [name for _, name in LEVELS], "years": [(y, year_label(y)) for y in years]},
     )  # fmt: skip

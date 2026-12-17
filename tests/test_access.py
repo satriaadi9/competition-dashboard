@@ -29,7 +29,7 @@ from .base import HAVE_REAL_FILES, REAL_FILES, import_file, real, row, simple, s
 BACKEND = "allauth.account.auth_backends.AuthenticationBackend"
 PAGES = ["overview", "prodi", "competitions", "students", "supervisors", "simkatmawa", "incentive", "forecast", "recommendations", "data", "report"]
 EXPORTS = ["data_export", "raker_export", "incentive_export"]
-ADMIN_PAGES = ["import_list", "mappings", "user_list", "user_new", "settings", "audit_log", "record_new"]
+ADMIN_PAGES = ["import_list", "mappings", "user_list", "user_new", "settings", "audit_log", "record_new", "receipts"]
 
 
 def viewer(email, program=None, faculty=None):
@@ -161,7 +161,7 @@ class NoLeakTest(TestCase):
     def test_incentive_adds_up(self):
         self.client.force_login(superadmin(), BACKEND)
         page = self.client.get(reverse("incentive") + "?year=all").context
-        self.assertEqual((page["wins"], page["paid"]), (284, 240))  # 44 regional wins have no amount
+        self.assertEqual((page["wins"], page["paid"], page["excluded"], page["unpaid"]), (284, 146, 108, 30))  # external, regional
         self.assertEqual(sum(r["total"] for r in page["rules"]), page["total"]["total"])
         self.assertEqual(sum(r["wins"] * r["amount"] for r in page["rules"]), page["total"]["total"])
         years = [self.client.get(reverse("incentive") + f"?year={y}").context["total"]["total"] for y in (2025, 2026)]

@@ -154,6 +154,18 @@ details.step summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
   .form > div:has(.wide) { grid-column: auto; }
 }
 
+.receipt-edit td { vertical-align: middle; }
+.receipt-edit input:not([type=checkbox]) { padding-inline: 6px; }
+.receipt-title { font-weight: 650; line-height: 1.35; }
+.receipt { max-width: 1250px; }
+.receipt table { font-size: 11.5px; }
+.receipt th, .receipt td { border: 1px solid var(--ink-2); padding: 4px 5px; vertical-align: middle; color: var(--ink); }
+.receipt th, .receipt th:not(.n) { text-align: center; font-size: 11.5px; padding: 5px; }
+.receipt td.n + td:not(.n) { padding-left: 5px; }
+.signing { margin-top: 22px; break-inside: avoid; }
+.signers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.signers .space { margin-bottom: 64px; }
+
 /* The report is drawn at A4 width on screen too, so paper looks the same. */
 .paper { max-width: 680px; }
 .paper .tile { padding: 0 12px; }
@@ -162,6 +174,12 @@ section.chart-block { margin-top: 6px; }
 
 @media print {
   @page { size: A4; margin: 14mm; }
+  @page wide { size: A4 landscape; margin: 10mm; }
+  .receipt { page: wide; max-width: none; }
+  .receipt table, .receipt th { font-size: 7.5pt; }
+  .signing { font-size: 8pt; margin-top: 12px; }
+  .signing p { margin-bottom: 4px; }
+  .signers .space { margin-bottom: 46px; }
   body { font-size: 10.5pt; }
   .side, .filters, .banner, .actions, .messages, details.numbers, .pager { display: none !important; }
   .shell { display: block; }

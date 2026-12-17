@@ -15,6 +15,8 @@
 <form method="post" action="?year={{ year }}">{% csrf_token %}<input type="hidden" name="part" value="incentive">
 {% for label, lines in grids %}<div class="scroll" style="max-width:760px;margin-bottom:14px"><table><thead><tr><th>{{ label }}</th>{% for l in levels %}<th class="n">{{ l }}</th>{% endfor %}</tr></thead><tbody>
 {% for rank, cells in lines %}<tr><td class="nowrap">{{ rank }}</td>{% for key, amount, level in cells %}<td class="n"><input name="amount-{{ key }}" value="{{ amount|rp }}" inputmode="numeric" aria-label="{{ label }}, {{ level }}, {{ rank }}" class="money"></td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endfor %}
+<p><b>No incentive for</b><br><span class="note">Wins where Represent has a ticked value get nothing.</span></p>
+<div class="checks" style="max-width:760px;margin-bottom:14px">{% for v, ticked in represents %}<label><input type="checkbox" name="excluded" value="{{ v }}"{% if ticked %} checked{% endif %}> {{ v }}</label>{% endfor %}</div>
 <p><label for="dikti"><b>Counts as Dikti</b></label><br><span class="note">One word or name per line. A win gets the Dikti amount when the competition name or the organizer contains it. The files do not say which competitions are from Dikti.</span><br>
 <textarea id="dikti" name="dikti" rows="8" style="width:100%;max-width:520px">{{ incentive.dikti }}</textarea></p>
 <p class="actions"><button class="primary">Save incentive amounts</button>{% if incentive.pk and incentive.year == year %}<button name="reset" value="1">Remove the amounts of this year</button>{% endif %}</p></form></section>

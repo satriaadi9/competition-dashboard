@@ -15,7 +15,7 @@ from .workbook import incentive_workbook, data_workbook, raker_workbook
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def _download(content, name):
+def download(content, name):
     safe = re.sub(r"[^A-Za-z0-9 ().-]+", " ", name).strip()
     return HttpResponse(content, XLSX, headers={"Content-Disposition": f'attachment; filename="{safe}.xlsx"'})
 
@@ -47,17 +47,17 @@ def raker_export(request):
     title = f"Competition {bar.unit_title()}, {bar.title()}"
     content = raker_workbook(request.viewer, entries.order_by("proposal__proposal_no", "student__nim"), bar.filters, title)
     audit(request.user, "export RAKER workbook", title)
-    return _download(content, title)
+    return download(content, title)
 
 
 def incentive_export(request):
     bar, wins, _ = incentive_wins(request)
     audit(request.user, "export incentive", bar.title())
-    return _download(incentive_workbook(wins), f"Incentive {bar.unit_title()}, {bar.title()}")
+    return download(incentive_workbook(wins), f"Incentive {bar.unit_title()}, {bar.title()}")
 
 
 def data_export(request):
     bar = FilterBar(request, with_rank=True)
     entries, _ = search_entries(request, bar.filters)
     audit(request.user, "export data", bar.title())
-    return _download(data_workbook(entries), f"Competition data, {bar.title()}")
+    return download(data_workbook(entries), f"Competition data, {bar.title()}")

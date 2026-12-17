@@ -46,7 +46,10 @@ A wrong import can be undone on its own page. A wrong value can be corrected fro
 
 - Amounts are set per academic year in **Settings** and hold for later years until you save others.
 - A team prize is divided equally over the members, so prodi totals add up to the university total.
+- Wins as "Individu (Eksternal)" get nothing. Change this under "No incentive for" in **Settings**.
 - Regional wins have no amount by default. Dikti wins are recognised by the words you list in Settings, because the files do not mark them.
+
+**Receipts and transfers** (button on the Incentive page, superadmins only): choose semester and prodi, fill in the bank account and WA number per student, tick what has been transferred, set the signatures per prodi, then print or download the Tanda Terima. Accounts are stored once per student. They are never written to the log, but backups do contain them.
 
 ## Reminders
 
