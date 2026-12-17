@@ -2,7 +2,7 @@
 {% block title %}Incentive{% endblock %}
 {% block content %}
 <div class="top"><div><h1>Incentive</h1><p class="muted">{{ bar.unit_title }}. {{ bar.title }}.{% if bar.coverage.as_of %} Data as of {{ bar.coverage.as_of|day }}.{% endif %}</p></div>
-<div class="actions">{% if viewer.is_superadmin %}<a class="button primary" href="{% url 'receipts' %}{% if bar.filters.year %}?year={{ bar.filters.year }}&amp;type={{ category }}{% if bar.filters.program %}&amp;unit=p-{{ bar.filters.program }}{% endif %}{% endif %}">Receipts and transfers</a><a class="button" href="{% url 'settings' %}{% if bar.filters.year %}?year={{ bar.filters.year }}{% endif %}#incentive">Change the amounts</a>{% endif %}<a class="button" href="{% url 'incentive_export' %}{% querystring page=None %}">Download as Excel</a></div></div>
+<div class="actions">{% if viewer.is_superadmin %}<a class="button primary" href="{% url 'receipts' %}{% if bar.filters.year %}?year={{ bar.filters.year }}&amp;type={{ category }}{% if bar.filters.program %}&amp;unit=p-{{ bar.filters.program }}{% endif %}{% endif %}">Receipts and transfers</a><a class="button" href="{% url 'budget' %}?type={{ category }}">Budget for next year</a><a class="button" href="{% url 'settings' %}{% if bar.filters.year %}?year={{ bar.filters.year }}{% endif %}#incentive">Change the amounts</a>{% endif %}<a class="button" href="{% url 'incentive_export' %}{% querystring page=None %}">Download as Excel</a></div></div>
 {% include "_filters.html" %}
 {% if bar.years %}
 <div class="tiles money-tiles">

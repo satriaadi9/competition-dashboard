@@ -8,16 +8,18 @@ from django.http import Http404
 from django.shortcuts import render
 from django.utils import timezone
 
+from accounts.middleware import superadmin_required
 from catalog.models import ActiveStudents, Supervisor
 from results.access import filtered_entries, load_rows, team_sizes, uc_totals, visible_entries
 
 from . import incentive as money
 from . import recommend
+from .budget import FEW_WINS, budget
 from .compare import compare
 from .forecast import MIN_WINS, forecast
 from .filters import FilterBar, month_end, month_list, semesters, shift_year, year_label
 from .metrics import RANKS, change, count_by_month, crosstab, group, percent, summary
-from .models import RuleSettings
+from .models import IncentiveRules, RuleSettings
 
 
 def short(text):
@@ -530,6 +532,36 @@ def incentive(request):
         categories=money.CATEGORIES, category=category, hidden=len(hidden), hidden_total=round(sum(w.share for w in hidden)),
         levels=dict(money.LEVELS), mixed=any(w.size > len(w.members) for w in paid),
         page=Paginator(paid, 50).get_page(request.GET.get("page")),
+    )  # fmt: skip
+
+
+def incentive_budget(request):
+    """Budget, filter bar and choices for the page and its export, so both always match. Superadmin only."""
+    bar, category = FilterBar(request), money.chosen_category(request)
+    text = request.GET.get("reserve", "")
+    reserve = min(int(text), 100) if text.isascii() and text.isdecimal() and len(text) < 5 else 0
+    return bar, category, reserve, budget(request.viewer, bar.coverage, category, reserve)
+
+
+@superadmin_required
+def budget_page(request):
+    bar, category, reserve, b = incentive_budget(request)
+    by_prodi = None
+    if b:
+        shown = [p for p in b.prodi if p["budget"]]
+        million = lambda v: round(v / 1_000_000, 1)  # noqa: E731
+        by_prodi = chart(
+            f"Budget per prodi, {year_label(b.year)}", "In million rupiah.",
+            {"type": "bars", "decimals": 1, "name": "Million rupiah", "categories": [p["code"] for p in shown],
+             "data": [million(p["budget"]) for p in shown],
+             "notes": [f"80% range {million(p['low'])} to {million(p['high'])}" for p in shown]},
+        )  # fmt: skip
+    label = lambda year: year_label(year) if year else ""  # noqa: E731
+    return page(
+        request, "analytics/budget.html", bar, b=b, by_prodi=by_prodi, category=category, categories=money.CATEGORIES, reserve=reserve,
+        year=label(b and b.year), last=label(b and b.last), current=label(b and b.current), unused=label(b and b.unused),
+        late=round((b.late - 1) * 100) if b else 0, level=round(b.level * 100) if b else 0, few=FEW_WINS, min_wins=MIN_WINS,
+        excluded=IncentiveRules.for_year(b.year).excluded if b else [],
     )  # fmt: skip
 
 

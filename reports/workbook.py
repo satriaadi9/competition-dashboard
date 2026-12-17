@@ -10,6 +10,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.properties import PageSetupProperties
 
+from analytics.filters import year_label
 from analytics.incentive import KINDS, LEVELS, per_program
 from analytics.metrics import group, summary
 from imports.mapping import FIELDS
@@ -147,6 +148,30 @@ def incentive_workbook(wins):
     sheet("Per student", (18, 16, 30, 10, 36, 44, 12, 10, 10, 12, 14, 10, 16, 16),
           ["Proposal No", "NIM", "Name", "Prodi", "Faculty", "Competition", "End date", "Semester", "Result", "Type", "Level",
            "Team size", "Prize", "Part of this student"], rows, (12, 13))  # fmt: skip
+    return _save(book)
+
+
+def budget_workbook(b, reserve):
+    """Incentive budget of next year, one row per prodi."""
+    book = Workbook(write_only=True)
+    ws = book.create_sheet("Budget")
+    ws.freeze_panes = "B2"
+    columns = [("Prodi", 12, "code"), ("Faculty", 44, "faculty")]
+    if b.last:
+        columns.append((f"Incentive {year_label(b.last)}", 20, "last"))
+    if b.current:
+        columns += [(f"{year_label(b.current)} so far", 20, "now"), (f"{year_label(b.current)} expected", 20, "current")]
+    columns += [("Gasal", 16, "odd"), ("Genap", 16, "even"), (f"Forecast {year_label(b.year)}", 20, "expected"), ("Low (80%)", 16, "low"),
+                ("High (80%)", 16, "high"), (f"Budget with {reserve}% reserve", 26, "budget"), ("Paid wins it rests on", 22, "wins")]  # fmt: skip
+    for i, (_, width, _) in enumerate(columns, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = width
+    ws.append([_cell(ws, label, BOLD, HEAD_FILL) for label, *_ in columns])
+    for p in [*b.prodi, b.total]:
+        font = BOLD if p is b.total else None
+        cells = [_cell(ws, p.get(key, "") if key in ("code", "faculty") else round(p[key]), font) for *_, key in columns]
+        for cell in cells[2:]:
+            cell.number_format = "#,##0"
+        ws.append(cells)
     return _save(book)
 
 

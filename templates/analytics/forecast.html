@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Forecast{% endblock %}
 {% block content %}
-<div class="top"><div><h1>Forecast {{ latest }}</h1><p class="muted">{{ bar.unit_title }}.{% if bar.coverage.as_of %} Data as of {{ bar.coverage.as_of|day }}.{% endif %}</p></div></div>
+<div class="top"><div><h1>Forecast {{ latest }}</h1><p class="muted">{{ bar.unit_title }}.{% if bar.coverage.as_of %} Data as of {{ bar.coverage.as_of|day }}.{% endif %}</p></div>{% if viewer.is_superadmin %}<div class="actions"><a class="button" href="{% url 'budget' %}">Incentive budget for next year</a></div>{% endif %}</div>
 {% include "_filters.html" with hide_period=True %}
 {% if f %}
 <div class="tiles forecast">

@@ -1,17 +1,18 @@
 import re
 
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import render
 
+from accounts.middleware import superadmin_required
 from accounts.models import audit
 from analytics.compare import compare
-from analytics.filters import FilterBar
+from analytics.filters import FilterBar, year_label
 from analytics.metrics import group, summary
 from analytics.incentive import CATEGORIES
-from analytics.views import incentive_wins, monthly_chart, rank_by_scope, rate_chart, search_entries, tiles
+from analytics.views import incentive_budget, incentive_wins, monthly_chart, rank_by_scope, rate_chart, search_entries, tiles
 from results.access import filtered_entries, load_rows
 
-from .workbook import incentive_workbook, data_workbook, raker_workbook
+from .workbook import budget_workbook, incentive_workbook, data_workbook, raker_workbook
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -56,6 +57,16 @@ def incentive_export(request):
     kind = "" if category == "academic" else f", {dict(CATEGORIES)[category].lower()}"
     audit(request.user, "export incentive", bar.title())
     return download(incentive_workbook(wins), f"Incentive {bar.unit_title()}, {bar.title()}{kind}")
+
+
+@superadmin_required
+def budget_export(request):
+    bar, category, reserve, b = incentive_budget(request)
+    if not b:
+        raise Http404
+    title = f"Incentive budget {year_label(b.year)}, {dict(CATEGORIES)[category].lower()}"
+    audit(request.user, "export incentive budget", title)
+    return download(budget_workbook(b, reserve), title)
 
 
 def data_export(request):

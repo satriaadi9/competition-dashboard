@@ -129,6 +129,69 @@ class PrepareTest(TestCase):
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class BudgetTest(TestCase):
+    """Every win is an individual national Juara 1: Rp 1.500.000."""
+
+    VCD = {"Major": "VCD", "Faculty": "Fakultas Industri Kreatif"}
+
+    def wins(self, prefix, number, end, nim="0306012410001", **extra):
+        return [row(f"{prefix}{i}", nim, **{"Start Date": end, "End Date": end, **extra}) for i in range(number)]
+
+    def setUp(self):
+        self.client.force_login(superadmin(), BACKEND)
+        early = self.wins("A", 10, "10-09-2025")
+        self.last_year = [*early, *self.wins("L", 5, "11-09-2025"), *self.wins("V", 5, "10-03-2026", "0206012410003", **self.VCD)]
+        import_file(simple(early, name="1 Aug - 31 Dec 2025.xlsx"))
+        import_file(simple(self.last_year, name="1 Aug 2025 - 31 May 2026.xlsx"))
+
+    def get(self, query=""):
+        return self.client.get(reverse("budget") + query)
+
+    def test_one_finished_year_is_repeated(self):
+        b = self.get().context["b"]
+        self.assertEqual((b.year, b.last, b.current, b.unused), (2026, 2025, None, None))
+        self.assertEqual({p["code"]: p["budget"] for p in b.prodi}, {"PSY": 22_500_000, "VCD": 7_500_000})
+
+    def test_running_year_is_completed_first(self):
+        import_file(simple(self.wins("N", 20, "10-09-2026"), name="1 Aug - 30 Nov 2026.xlsx"))
+        b = self.get().context["b"]
+        # 15 wins now known against 10 then; 20 wins this year against 10 at this stage.
+        self.assertEqual((b.year, b.last, b.current, b.late, b.level), (2027, 2025, 2026, 1.5, 2))
+        prodi = {p["code"]: p for p in b.prodi}
+        self.assertEqual((prodi["PSY"]["current"], prodi["PSY"]["expected"]), (45_000_000, 33_750_000))
+        self.assertEqual((prodi["VCD"]["current"], prodi["VCD"]["even"], prodi["VCD"]["odd"]), (15_000_000, 11_250_000, 0))
+        self.assertEqual(b.total["expected"], 45_000_000)
+        self.assertTrue(all(p["low"] < p["expected"] < p["high"] for p in [*b.prodi, b.total]))
+        # Reserve, rounded up to Rp 100.000 per prodi.
+        b = self.get("?reserve=10").context["b"]
+        self.assertEqual([p["budget"] for p in b.prodi], [37_200_000, 12_400_000])
+        self.assertEqual(b.total["budget"], 49_600_000)
+        for wrong in ("-5", "abc", "²", "99999999"):
+            self.assertEqual(self.get(f"?reserve={wrong}").context["reserve"], 0)
+        ws = load_workbook(io.BytesIO(self.client.get(reverse("budget_export") + "?reserve=10").content)).active
+        self.assertEqual([ws.cell(r, 11).value for r in (2, 3, 4)], [37_200_000, 12_400_000, 49_600_000])
+
+    def test_next_years_amounts_and_category(self):
+        IncentiveRules.objects.create(year=2026, amounts={**DEFAULT_AMOUNTS, "individual-national-1": 2_000_000})
+        self.assertEqual(self.get().context["b"].total["expected"], 40_000_000)
+        self.assertEqual(self.client.get(reverse("incentive") + "?year=2025").context["total"]["total"], 30_000_000)
+        self.assertIsNone(self.get("?type=non").context["b"])
+
+    def test_too_few_wins_to_complete_the_running_year(self):
+        import_file(simple(self.wins("N", 3, "10-09-2026"), name="1 Aug - 30 Nov 2026.xlsx"))
+        b = self.get().context["b"]
+        self.assertEqual((b.current, b.unused, b.total["expected"]), (None, 2026, 30_000_000))
+
+    def test_only_superadmins(self):
+        viewer = User.objects.create_user("psy@example.test")
+        viewer.scopes.create(program=Program.objects.get(code="PSY"))
+        self.client.force_login(viewer, BACKEND)
+        for name in ("budget", "budget_export"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("incentive")), reverse("budget"))
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
 class ReceiptTest(TestCase):
     A, B, C = "0306012410001", "0306012410002", "0206012410003"
     LINE = f"T1|{A}"

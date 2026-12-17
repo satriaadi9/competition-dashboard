@@ -63,3 +63,9 @@ def link(url, text):
 def rp(value):
     """1500000 -> Rp 1.500.000"""
     return "–" if value is None else f"Rp {round(value):,}".replace(",", ".")
+
+
+@register.filter
+def million(value):
+    """1540000 -> 1.5, for estimates that should not look exact."""
+    return "–" if value is None else f"{value / 1_000_000:.1f}"

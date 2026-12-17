@@ -65,8 +65,8 @@ def split_category(wins, category):
 
 
 class _Year:
-    def __init__(self, year):
-        self.rules = IncentiveRules.for_year(year)
+    def __init__(self, year, rules_year=None):
+        self.rules = IncentiveRules.for_year(rules_year or year)
         self.dates = SemesterDates.for_year(year)
         words = [re.escape(w.strip()) for w in self.rules.dikti.splitlines() if w.strip()]
         self.excluded = {v.casefold() for v in self.rules.excluded}
@@ -79,8 +79,10 @@ class _Year:
         return "international" if "international" in scope else "national" if "national" in scope else "regional"
 
 
-def winners(rows, sizes):
-    """One Win per winning proposal, newest first. rows are limited to what the viewer may see."""
+def winners(rows, sizes, rules_year=None):
+    """One Win per winning proposal, newest first. rows are limited to what the viewer may see.
+
+    rules_year values every win with the rules of that year instead of its own."""
     teams, years, found = defaultdict(list), {}, []
     for r in rows:
         if r.win and r.end:
@@ -91,7 +93,7 @@ def winners(rows, sizes):
     for number, members in teams.items():
         r = members[0]
         year = academic_year(r.end)
-        y = years.get(year) or years.setdefault(year, _Year(year))
+        y = years.get(year) or years.setdefault(year, _Year(year, rules_year))
         size = max(sizes.get(number, 0), len(members))
         told = (r.participant or "").lower()
         kind = "team" if told.startswith("team") or (not told and size > 1) else "individual"
