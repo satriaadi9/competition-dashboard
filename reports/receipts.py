@@ -29,6 +29,8 @@ from .views import download
 from .workbook import accounts_workbook, receipt_workbook
 
 SEMESTERS = [("odd", "Gasal"), ("even", "Genap")]
+# Prodi pay for academic competitions. A win without a category is listed there, so it is never overlooked.
+CATEGORIES = [("academic", "Academic"), ("non", "Non-academic"), ("all", "All")]
 MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
 FIELDS = ("email", "bank", "number", "holder", "whatsapp")
 
@@ -41,8 +43,11 @@ class Sheet:
         self.program = next((p for p in bar.programs if p.pk == bar.filters.program), None)
         self.year = bar.filters.year or (bar.years[0] if bar.years else None)
         self.semester = request.GET.get("semester")
+        self.category = request.GET.get("type")
+        if self.category not in dict(CATEGORIES):
+            self.category = "academic"
+        self.wins, self.others = [], []
         if not self.year:
-            self.wins = []
             return
         if self.semester not in dict(SEMESTERS):
             # The semester that last had results.
@@ -52,18 +57,34 @@ class Sheet:
                         rank="", scope="", field="", form="", represent="", category="", periode="")  # fmt: skip
         rows = load_rows(request.viewer, whole)
         found = winners(rows, team_sizes({r.proposal_no for r in rows if r.win}))
-        self.wins = [w for w in found if w.semester == self.semester]
+        for w in found:
+            if w.semester == self.semester:
+                (self.wins if self.category in ("all", self.category_of(w)) else self.others).append(w)
+
+    @staticmethod
+    def category_of(win):
+        return "non" if (win.members[0].category or "").strip().lower().startswith("non") else "academic"
+
+    @property
+    def label(self):
+        """For file names and the log."""
+        return self.name + ("" if self.category == "academic" else f", {dict(CATEGORIES)[self.category].lower()}")
+
+    @property
+    def hidden(self):
+        """Lines of this prodi that the choice of category leaves out of view."""
+        return [x for x in _lines(self, self.others) if not x.skipped]
 
     @property
     def name(self):
         return f"Semester {dict(SEMESTERS)[self.semester]} {self.year}/{self.year + 1}"
 
     def query(self, program=None):
-        return f"?year={self.year}&semester={self.semester}" + (f"&unit=p-{program.pk}" if program else "")
+        return f"?year={self.year}&semester={self.semester}&type={self.category}" + (f"&unit=p-{program.pk}" if program else "")
 
     def orphans(self, shown):
         """Transfers made for a win that the results no longer show."""
-        keys = {x.key for x in shown}
+        keys = {x.key for x in [*shown, *_lines(self, self.others)]}
         sent = Payout.objects.filter(program=self.program.code, year=self.year, semester=self.semester)
         return [p for p in sent if f"{p.proposal_no}|{p.nim}" not in keys]
 
@@ -193,8 +214,8 @@ def _emails(shown):
     return result
 
 
-def _lines(sheet):
-    found = lines(sheet.wins)
+def _lines(sheet, wins=None):
+    found = lines(sheet.wins if wins is None else wins)
     return [x for x in found if x.member.program == sheet.program.code] if sheet.program else found
 
 
@@ -204,7 +225,7 @@ def accounts_template(request):
     sheet = Sheet(request)
     people = sorted(_people([x for x in _lines(sheet) if not x.skipped]), key=lambda p: (p[0].program, p[0].name))
     rows = [(m.nim, m.name, m.program, *(getattr(a, k, "") for k in FIELDS)) for m, a in people]
-    where = f"{sheet.program.code if sheet.program else 'All prodi'}, {sheet.name if sheet.year else ''}"
+    where = f"{sheet.program.code if sheet.program else 'All prodi'}, {sheet.label if sheet.year else ''}"
     audit(request.user, "export bank accounts", where, f"{len(rows)} students")
     return download(accounts_workbook(rows, HEADERS), f"Bank accounts {where}")
 
@@ -273,7 +294,8 @@ def accounts_upload(request):
 @superadmin_required
 def receipts(request):
     sheet = Sheet(request)
-    context = {"sheet": sheet, "bar": sheet.bar, "semesters": SEMESTERS, "years": [(y, year_label(y)) for y in sheet.bar.years]}
+    hidden = sheet.hidden if sheet.year else []
+    context = {"sheet": sheet, "hidden": len(hidden), "hidden_total": sum(x.amount for x in hidden), "bar": sheet.bar, "semesters": SEMESTERS, "categories": CATEGORIES, "years": [(y, year_label(y)) for y in sheet.bar.years]}
     if not sheet.program:
         table = []
         everything = lines(sheet.wins)
@@ -354,5 +376,5 @@ def receipt_print(request):
 def receipt_export(request):
     document = _document(request)
     sheet = document["sheet"]
-    audit(request.user, "export receipt", f"{sheet.program.code}, {sheet.name}")
-    return download(receipt_workbook(document), f"Tanda Terima {sheet.program.code} {sheet.name}")
+    audit(request.user, "export receipt", f"{sheet.program.code}, {sheet.label}")
+    return download(receipt_workbook(document), f"Tanda Terima {sheet.program.code} {sheet.label}")

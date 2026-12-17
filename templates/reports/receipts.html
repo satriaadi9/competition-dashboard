@@ -6,7 +6,7 @@
 {% if sheet.year %}{% include "reports/_receipt_filter.html" %}
 <section><div class="scroll"><table><thead><tr><th>Prodi</th><th class="n">Lines</th><th class="n">Total</th><th class="n">Transferred</th><th class="n">Lines not transferred</th><th class="n">Left out</th><th class="n">Students without account</th><th></th></tr></thead><tbody>
 {% for t in table %}<tr><td class="nowrap">{{ t.program.code }}</td><td class="n">{{ t.lines }}</td><td class="n">{{ t.total|rp }}</td><td class="n">{{ t.sent|rp }}</td><td class="n">{{ t.open }}</td><td class="n">{{ t.skipped }}</td><td class="n">{{ t.no_account }}</td><td><a href="{{ t.query }}">Open</a></td></tr>
-{% empty %}<tr><td colspan="8">No incentive in this semester.</td></tr>{% endfor %}</tbody></table></div><p class="note">One line is one student in one win.</p></section>
+{% empty %}<tr><td colspan="8">No incentive in this selection.</td></tr>{% endfor %}</tbody></table></div><p class="note">One line is one student in one win.</p></section>
 {% include "reports/_accounts.html" %}
 {% else %}<p>No results have been imported yet.</p>{% endif %}
 {% endblock %}

@@ -194,12 +194,11 @@ def receipt_workbook(document):
     at += 1
     put(at, 9, "Total", middle, BOLD, box)
     put(at, 10, document["total"], middle, BOLD, box, '"Rp"#,##0')
-    plain = Alignment(vertical="center")
-    put(at + 2, 4, document["place"], plain)
-    for column, (label, name, position) in zip((4, 8, 12), document["signatures"]):
-        put(at + 4, column, label, plain)
-        put(at + 9, column, name or "(" + "." * 40 + ")", plain)
-        put(at + 10, column, position, plain)
+    for (first, last), (label, name, position) in zip(((2, 4), (6, 10), (11, 14)), document["signatures"]):
+        texts = [(4, label), (9, name or "(" + "." * 40 + ")"), (10, position)]
+        for down, text in [(2, document["place"]), *texts] if first == 2 else texts:
+            ws.merge_cells(start_row=at + down, start_column=first, end_row=at + down, end_column=last)
+            put(at + down, first, text, centre, BOLD if down == 9 else None)
     ws.freeze_panes = "D4"
     ws.page_setup.orientation, ws.page_setup.paperSize = "landscape", ws.PAPERSIZE_A4
     ws.page_setup.fitToHeight = 0

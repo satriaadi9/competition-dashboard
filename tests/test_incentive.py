@@ -17,7 +17,7 @@ from catalog.models import Program
 from imports.rebuild import rebuild
 from results.access import Row
 
-from .base import import_file, row, simple, superadmin, workbook
+from .base import HEADERS, import_file, row, simple, superadmin, workbook
 
 BACKEND = "allauth.account.auth_backends.AuthenticationBackend"
 
@@ -194,6 +194,23 @@ class ReceiptTest(TestCase):
         page = self.client.get(reverse("receipts") + f"?year=2026&semester=odd&unit=p-{other.pk}")
         self.assertNotContains(page, "Maker One")
         self.assertContains(page, "Affairs Three")
+
+    def test_academic_by_default(self):
+        self.save([f"T2|{self.A}"])
+        import_file(simple([row("T1", self.A, Category="Akademik"), row("T2", self.A, Category="Non Akademik"), row("T3", self.A)],
+                           [*HEADERS, "Category"], name="1 Aug - 31 Dec 2026.xlsx"))  # fmt: skip
+        for choice, numbers in (("", ["T1", "T3"]), ("&type=academic", ["T1", "T3"]), ("&type=x", ["T1", "T3"]), ("&type=non", ["T2"]),
+                                ("&type=all", ["T1", "T2", "T3"])):  # fmt: skip
+            for name in ("receipts", "receipt_print"):
+                rows = self.client.get(reverse(name) + self.query + choice).context["rows"]
+                self.assertEqual(sorted({r["line"].win.proposal_no for r in rows}), numbers, (name, choice))
+            ws = load_workbook(io.BytesIO(self.client.get(reverse("receipt_export") + self.query + choice).content)).active
+            self.assertEqual(sum(str(ws.cell(r, 2).value or "").isdigit() for r in range(4, 12)), len(rows), choice)
+        page = self.client.get(self.url)
+        self.assertEqual((page.context["hidden"], page.context["orphans"]), (1, []))  # a transfer out of view is not an orphan
+        self.save([])  # saving the academic list leaves the other transfer alone
+        table = self.client.get(reverse("receipts") + "?year=2026&semester=odd&type=non").context["table"]
+        self.assertEqual([(t["program"].code, t["lines"]) for t in table], [("PSY", 1)])
 
     def test_transfer_dates_are_printed_only_when_asked(self):
         self.save([self.LINE])
