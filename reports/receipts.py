@@ -1,4 +1,4 @@
-"""Receipts for the incentive: bank accounts, transfers and signatures. Superadmin only."""
+"""Receipts for the incentive: bank accounts, transfers and signatures. For superadmins, and admins within their own prodi."""
 
 import datetime as dt
 import json
@@ -17,7 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.middleware import superadmin_required
+from accounts.middleware import incentive_required
 from accounts.models import audit
 from analytics.filters import FilterBar, year_label
 from analytics.incentive import CATEGORIES, chosen_category, lines, split_category, winners
@@ -209,7 +209,7 @@ def _lines(sheet, wins=None):
     return [x for x in found if x.member.program == sheet.program.code] if sheet.program else found
 
 
-@superadmin_required
+@incentive_required
 def accounts_template(request):
     """Excel with the students of this semester and what is known, to fill in and upload again."""
     sheet = Sheet(request)
@@ -242,7 +242,7 @@ def _compare(user, values):
 
 
 @require_POST
-@superadmin_required
+@incentive_required
 def accounts_upload(request):
     """First shows what the file would change. Saves only after the second click."""
     sheet = Sheet(request)
@@ -281,7 +281,7 @@ def accounts_upload(request):
     )  # fmt: skip
 
 
-@superadmin_required
+@incentive_required
 def receipts(request):
     sheet = Sheet(request)
     hidden = sheet.hidden if sheet.year else []
@@ -308,11 +308,13 @@ def receipts(request):
     signers, shared, typed, problems = ReceiptSigners.of(sheet.program), ReceiptSettings.load(), None, []
     part = request.POST.get("part")
     mine = SignerForm(request.POST if part == "signers" else None, instance=signers)
-    common = SharedForm(request.POST if part == "signers" else None, instance=shared)
+    # The signature on the receipts of every prodi is not for an admin of some prodi to change.
+    common = SharedForm(request.POST if part == "signers" else None, instance=shared) if request.viewer.is_superadmin else None
     if request.method == "POST":
-        if part == "signers" and mine.is_valid() and common.is_valid():
+        if part == "signers" and mine.is_valid() and (common is None or common.is_valid()):
             mine.save()
-            common.save()
+            if common:
+                common.save()
             audit(request.user, "receipt signatures", sheet.program.code)
             messages.success(request, f"Signatures of {sheet.program.code} saved.")
             return redirect(here)
@@ -328,7 +330,7 @@ def receipts(request):
     return render(
         request, "reports/receipt_edit.html",
         {**context, "rows": rows, "problems": problems, "query": sheet.query(sheet.program), "back": sheet.query(),
-         "mine": mine, "common": common, "today": timezone.localdate(), "orphans": sheet.orphans(shown),
+         "mine": mine, "common": common, "shared": shared, "today": timezone.localdate(), "orphans": sheet.orphans(shown),
          "emails": _emails(given), "skipped": len(shown) - len(given),
          "total": sum(x.amount for x in given), "sent": sum(x.payout.amount for x in shown if x.payout)},
     )  # fmt: skip
@@ -356,13 +358,13 @@ def _document(request):
     }  # fmt: skip
 
 
-@superadmin_required
+@incentive_required
 def receipt_print(request):
     document = _document(request)
     return render(request, "reports/receipt_print.html", {**document, "back": document["sheet"].query(document["sheet"].program)})
 
 
-@superadmin_required
+@incentive_required
 def receipt_export(request):
     document = _document(request)
     sheet = document["sheet"]

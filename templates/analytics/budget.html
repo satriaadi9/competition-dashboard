@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Incentive budget{% endblock %}
 {% block content %}
-<div class="top"><div><h1>Incentive budget{% if b %} {{ year }}{% endif %}</h1><p class="muted">Forecast per prodi, August to July.{% if bar.coverage.as_of %} Data as of {{ bar.coverage.as_of|day }}.{% endif %}</p></div>
+<div class="top"><div><h1>Incentive budget{% if b %} {{ year }}{% endif %}</h1><p class="muted">{% if not viewer.is_superadmin %}{{ viewer.scope_labels|join:", " }}. {% endif %}Forecast per prodi, August to July.{% if bar.coverage.as_of %} Data as of {{ bar.coverage.as_of|day }}.{% endif %}</p></div>
 <div class="actions">{% if b %}<a class="button primary" href="{% url 'budget_export' %}?type={{ category }}&amp;reserve={{ reserve }}">Download as Excel</a>{% endif %}<a class="button" href="{% url 'incentive' %}">Back to Incentive</a></div></div>
 <form class="filters" method="get">
 <label>Category<select name="type">{% for v, text in categories %}<option value="{{ v }}"{% if v == category %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
@@ -21,7 +21,7 @@
 <p class="note">"Few wins" means fewer than {{ few }} paid wins in all years together, so the figure is little more than a guess. A prodi without any paid win is not listed.</p></section>
 {% include "_chart.html" with c=by_prodi id="c-budget" %}
 <section><h2>How this is worked out</h2>
-<p>{% if b.last and b.current %}The forecast is the average of two years: {{ last }} as it was, and {{ current }} completed.{% else %}The forecast repeats {% if b.last %}{{ last }}{% else %}{{ current }}{% endif %}, the only year it can use.{% endif %} All wins are valued at the amounts set for {{ year }}{% if excluded %}, without {{ excluded|join:", " }}{% else %}, and no way of taking part (Represent) is excluded{% endif %}. <a href="{% url 'settings' %}?year={{ b.year }}#incentive">Change the amounts</a></p>
+<p>{% if b.last and b.current %}The forecast is the average of two years: {{ last }} as it was, and {{ current }} completed.{% else %}The forecast repeats {% if b.last %}{{ last }}{% else %}{{ current }}{% endif %}, the only year it can use.{% endif %} All wins are valued at the amounts set for {{ year }}{% if excluded %}, without {{ excluded|join:", " }}{% else %}, and no way of taking part (Represent) is excluded{% endif %}. {% if viewer.is_superadmin %}<a href="{% url 'settings' %}?year={{ b.year }}#incentive">Change the amounts</a>{% endif %}</p>
 {% if b.current %}<p>{{ current }} is completed in two steps. The reported months are raised by {{ late }}%, because last year's results for the same months grew that much after the file of {{ b.known_on|day }}. The months still to come follow {{ last }}, at {{ level }}% of its level, which is how this year compares with last year at the same stage. Both figures are measured over all prodi together.</p>{% endif %}
 {% if unused %}<p>{{ unused }} is not used yet: it needs at least {{ min_wins }} paid wins, and a file from last year made at about this time.</p>{% endif %}
 <p>{% if b.missing %}No file covers {% for m in b.missing %}{{ m|date:"F Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}, so prizes from those months are not in the budget. {% endif %}The range covers chance in the number and size of the prizes only. New competitions, changed amounts or a push by a prodi come on top, and so few years cannot show a trend: use the same figure for the years after {{ year }} until more files are imported.</p></section>

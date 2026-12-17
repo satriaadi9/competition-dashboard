@@ -10,10 +10,10 @@ All wins are valued with the amounts and exclusions that apply next year, not th
 
 import datetime as dt
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import ceil, sqrt
 
-from results.access import load_rows, team_sizes
+from results.access import EVERYONE, load_rows, team_sizes, visible_programs
 
 from .compare import compare
 from .filters import Filters, month_end, month_list
@@ -66,12 +66,21 @@ def _by_prodi(wins):
     return parts, faculties, counts
 
 
+def _only(wins, codes):
+    """The same wins with the members of these prodi only. The prize is still divided over the whole team."""
+    found = [replace(w, members=[m for m in w.members if m.program in codes]) for w in wins]
+    return [w for w in found if w.payees]
+
+
 def _money(wins):
     return float(sum(w.share for w in wins))
 
 
 def budget(user, coverage, category, reserve=0):
-    """None without a year to start from. `user` must be a superadmin: the factors are measured over all prodi."""
+    """None without a year to start from.
+
+    The factors are measured over all prodi; the amounts are only of the prodi the user may see."""
+    mine = set(visible_programs(user).values_list("code", flat=True))
     if not coverage.years():
         return None
     newest = coverage.years()[0]
@@ -81,7 +90,7 @@ def budget(user, coverage, category, reserve=0):
         return Filters(year=year, start=dt.date(year, 8, 1), end=dt.date(year + 1, 7, 31))
 
     def paid(year):
-        rows = load_rows(user, whole(year))
+        rows = load_rows(EVERYONE, whole(year))
         found = winners(rows, team_sizes({r.proposal_no for r in rows if r.win}), rules_year=result.year)
         return [w for w in split_category(found, category)[0] if w.amount and w.payees]
 
@@ -92,7 +101,7 @@ def budget(user, coverage, category, reserve=0):
     later = []
     if not finished:
         result.unused = newest
-        comparison = compare(user, whole(newest), coverage)
+        comparison = compare(EVERYONE, whole(newest), coverage)
         if result.last and comparison and comparison.known_on:
             end = comparison.end
             known = {r.proposal_no for r in comparison.rows if r.win}
@@ -102,6 +111,7 @@ def budget(user, coverage, category, reserve=0):
                 later = [w for w in before if w.end > end]
                 result.late, result.level = _money(same) / _money(then), _money(running) / _money(then)
                 result.current, result.unused, result.known_on = newest, None, comparison.known_on
+    before, running, later = (_only(wins, mine) for wins in (before, running, later))
     years = [y for y in (result.last, result.current) if y]
     if not years or not (before or running):
         return None

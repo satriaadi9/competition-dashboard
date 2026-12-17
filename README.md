@@ -29,6 +29,12 @@ Open the printed link. It works once, for 10 minutes.
 
 Only emails listed under **Users** can enter, whatever Google account they have.
 
+| Role | Can do |
+|---|---|
+| Superadmin | Everything, for all prodi |
+| Admin | Sees the results and manages the incentive (bank accounts, transfers, receipts, budget) of the prodi chosen for them. Cannot change the amounts in Settings. |
+| Viewer | Sees the results of the prodi chosen for them |
+
 ## Monthly work
 
 1. **Import**: upload the Excel file as you received it, check the changes, import.
@@ -49,7 +55,7 @@ A wrong import can be undone on its own page. A wrong value can be corrected fro
 - Wins as "Individu (Eksternal)" get nothing. Change this under "No incentive for" in **Settings**.
 - Regional wins have no amount by default. Dikti wins are recognised by the words you list in Settings, because the files do not mark them.
 
-**Receipts and transfers** (button on the Incentive page, superadmins only): choose semester and prodi, fill in the bank account and WA number per student, tick what has been transferred, set the signatures per prodi, then print or download the Tanda Terima. "Budget for next year" forecasts the incentive per prodi for RAKER, with a range and an optional reserve. The Incentive page and the receipts show academic competitions by default; change Category to see the others. Tick "Leave out" to give a student no incentive for that win. Accounts and emails can be filled in with Excel: download the list, fill it in, upload it, check the changes, save. "Emails to copy" and the Emails sheet in the Excel give all addresses in one piece. Accounts are stored once per student. They are never written to the log, but backups do contain them.
+**Receipts and transfers** (button on the Incentive page, for superadmins and admins): choose semester and prodi, fill in the bank account and WA number per student, tick what has been transferred, set the signatures per prodi, then print or download the Tanda Terima. "Budget for next year" forecasts the incentive per prodi for RAKER, with a range and an optional reserve. The Incentive page and the receipts show academic competitions by default; change Category to see the others. Tick "Leave out" to give a student no incentive for that win. Accounts and emails can be filled in with Excel: download the list, fill it in, upload it, check the changes, save. "Emails to copy" and the Emails sheet in the Excel give all addresses in one piece. Accounts are stored once per student. They are never written to the log, but backups do contain them.
 
 ## Reminders
 

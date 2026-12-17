@@ -8,7 +8,7 @@ from django.http import Http404
 from django.shortcuts import render
 from django.utils import timezone
 
-from accounts.middleware import superadmin_required
+from accounts.middleware import incentive_required
 from catalog.models import ActiveStudents, Supervisor
 from results.access import filtered_entries, load_rows, team_sizes, uc_totals, visible_entries
 
@@ -536,14 +536,14 @@ def incentive(request):
 
 
 def incentive_budget(request):
-    """Budget, filter bar and choices for the page and its export, so both always match. Superadmin only."""
+    """Budget, filter bar and choices for the page and its export, so both always match."""
     bar, category = FilterBar(request), money.chosen_category(request)
     text = request.GET.get("reserve", "")
     reserve = min(int(text), 100) if text.isascii() and text.isdecimal() and len(text) < 5 else 0
     return bar, category, reserve, budget(request.viewer, bar.coverage, category, reserve)
 
 
-@superadmin_required
+@incentive_required
 def budget_page(request):
     bar, category, reserve, b = incentive_budget(request)
     by_prodi = None

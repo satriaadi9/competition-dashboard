@@ -70,8 +70,8 @@ class UserForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        if data.get("role") == User.Role.VIEWER and not (data.get("programs") or data.get("faculties")):
-            raise forms.ValidationError("Choose at least one prodi or faculty for a viewer.")
+        if data.get("role") in (User.Role.ADMIN, User.Role.VIEWER) and not (data.get("programs") or data.get("faculties")):
+            raise forms.ValidationError("Choose at least one prodi or faculty for this person.")
         others = User.objects.filter(role=User.Role.SUPERADMIN, is_active=True).exclude(pk=self.instance.pk)
         stays = data.get("role") == User.Role.SUPERADMIN and data.get("is_active")
         if self.instance.pk and not stays and not others.exists():
@@ -90,7 +90,7 @@ class UserForm(forms.ModelForm):
             self.instance.set_unusable_password()  # ends every open session
         user = super().save()
         user.scopes.all().delete()
-        if user.role == User.Role.VIEWER:
+        if not user.is_superadmin:
             Scope.objects.bulk_create(
                 [Scope(user=user, program=p) for p in self.cleaned_data["programs"]]
                 + [Scope(user=user, faculty=f) for f in self.cleaned_data["faculties"]]

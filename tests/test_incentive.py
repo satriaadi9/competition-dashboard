@@ -2,6 +2,7 @@
 
 import datetime as dt
 import io
+import json
 import tempfile
 
 from django.test import TestCase, override_settings
@@ -11,7 +12,8 @@ from openpyxl import load_workbook
 
 from analytics.incentive import per_program, winners
 from accounts.models import AuditLog, User
-from analytics.models import DEFAULT_AMOUNTS, BankAccount, IncentiveRules, IncentiveSkip, Payout, RuleSettings
+from accounts.views import UserForm
+from analytics.models import DEFAULT_AMOUNTS, BankAccount, IncentiveRules, IncentiveSkip, Payout, ReceiptSettings, ReceiptSigners, RuleSettings
 from analytics.recommend import add_months, event_key, to_prepare
 from catalog.models import Program
 from imports.rebuild import rebuild
@@ -182,13 +184,30 @@ class BudgetTest(TestCase):
         b = self.get().context["b"]
         self.assertEqual((b.current, b.unused, b.total["expected"]), (None, 2026, 30_000_000))
 
-    def test_only_superadmins(self):
+    def test_not_for_viewers(self):
         viewer = User.objects.create_user("psy@example.test")
         viewer.scopes.create(program=Program.objects.get(code="PSY"))
         self.client.force_login(viewer, BACKEND)
         for name in ("budget", "budget_export"):
             self.assertEqual(self.client.get(reverse(name)).status_code, 403)
         self.assertNotContains(self.client.get(reverse("incentive")), reverse("budget"))
+
+    def test_admin_gets_the_budget_of_own_prodi(self):
+        import_file(simple(self.wins("N", 20, "10-09-2026"), name="1 Aug - 30 Nov 2026.xlsx"))
+        everything = self.get().context["b"]
+        admin = User.objects.create_user("vcd@example.test", role="admin")
+        admin.scopes.create(program=Program.objects.get(code="VCD"))
+        self.client.force_login(admin, BACKEND)
+        page = self.get()
+        b = page.context["b"]
+        self.assertEqual((b.late, b.level), (everything.late, everything.level))  # measured over all prodi
+        self.assertEqual([p for p in everything.prodi if p["code"] == "VCD"], b.prodi)
+        self.assertEqual(b.total["budget"], b.prodi[0]["budget"])
+        self.assertNotContains(page, "PSY")
+        self.assertNotContains(page, reverse("settings"))
+        ws = load_workbook(io.BytesIO(self.client.get(reverse("budget_export")).content)).active
+        self.assertEqual([c.value for c in ws["A"]], ["Prodi", "VCD", "Total"])
+
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
@@ -298,7 +317,7 @@ class ReceiptTest(TestCase):
             self.assertEqual(ws["A1"].alignment.horizontal, "center")
             self.assertIn("A1:O1" if shown else "A1:N1", [str(r) for r in ws.merged_cells.ranges])
 
-    def test_only_superadmins(self):
+    def test_not_for_viewers(self):
         self.save([self.LINE])
         viewer = User.objects.create_user("psy@example.test")
         viewer.scopes.create(program=self.psy)
@@ -311,6 +330,49 @@ class ReceiptTest(TestCase):
             self.assertNotContains(self.client.get(reverse("incentive")), "0011122233")
             self.client.force_login(viewer, BACKEND)
         self.assertEqual(Payout.objects.count(), 1)
+
+    def test_admin_manages_own_prodi_only(self):
+        admin = User.objects.create_user("admin.psy@example.test", role="admin")
+        admin.scopes.create(program=self.psy)
+        BankAccount.objects.create(nim=self.C, bank="BCA", number="99988877", holder="Other Prodi")
+        vcd = Program.objects.get(code="VCD")
+        shared = ReceiptSettings.load()
+        self.client.force_login(admin, BACKEND)
+        self.assertEqual(self.save([self.LINE]).status_code, 302)
+        self.assertEqual((Payout.objects.get().nim, AuditLog.objects.filter(action="mark transferred").get().actor), (self.A, admin.email))
+        for name in ("receipts", "receipt_print", "receipt_export", "accounts_template", "budget", "incentive"):
+            self.assertEqual(self.client.get(reverse(name) + self.query).status_code, 200, name)
+        # Another prodi is not shown, not even when asked for, and cannot be changed.
+        other = f"?year=2026&semester=odd&unit=p-{vcd.pk}"
+        page = self.client.get(reverse("receipts") + other)
+        self.assertIsNone(page.context["sheet"].program)
+        self.assertEqual([t["program"].code for t in page.context["table"]], ["PSY"])
+        self.assertEqual(self.client.get(reverse("receipt_print") + other).status_code, 404)
+        self.assertEqual(self.client.get(reverse("receipt_export") + other).status_code, 404)
+        self.client.post(self.url, {"part": "lines", "line": [f"T1|{self.C}"], "paid": [f"T1|{self.C}"], "on": "2026-12-01", f"bank-{self.C}": "X"})
+        values = json.dumps({self.C: {"bank": "Hacked"}})
+        self.client.post(reverse("accounts_upload") + self.query, {"values": values})
+        self.assertEqual((BankAccount.objects.get(nim=self.C).bank, Payout.objects.count()), ("BCA", 1))
+        template = self.client.get(reverse("accounts_template") + "?year=2026&semester=odd").content
+        self.assertNotIn(self.C, str([[c.value for c in r] for r in load_workbook(io.BytesIO(template)).active]))
+        # Signatures of the prodi, but not the one shared by every prodi.
+        self.client.post(self.url, {"part": "signers", "maker_name": "Maker", "affairs_name": "Changed", "affairs_title": "X", "city": "X"})
+        self.assertEqual(ReceiptSigners.objects.get(program=self.psy).maker_name, "Maker")
+        self.assertEqual((ReceiptSettings.load().affairs_name, ReceiptSettings.load().city), (shared.affairs_name, shared.city))
+        # Nothing else of the superadmin.
+        for name in ("settings", "user_list", "user_new", "import_list", "mappings", "audit_log", "record_new"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 403, name)
+        self.assertEqual(self.client.post(reverse("settings"), {"part": "incentive"}).status_code, 403)
+        page = self.client.get(reverse("incentive"))
+        self.assertContains(page, reverse("receipts"))
+        self.assertNotContains(page, reverse("settings"))
+
+    def test_admin_needs_a_prodi(self):
+        data = {"email": "new@example.test", "role": "admin", "is_active": "on"}
+        self.assertFalse(UserForm(data).is_valid())
+        form = UserForm({**data, "programs": [self.psy.pk]})
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.save().scope_labels(), [str(self.psy)])
 
     # --- leaving out
 

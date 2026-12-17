@@ -23,6 +23,14 @@ def _limit(qs, user):
     )
 
 
+class _Everyone:
+    is_authenticated = is_active = is_superadmin = True
+
+
+# For factors measured over all prodi, like how much results grow after a file. Never show rows read with it.
+EVERYONE = _Everyone()
+
+
 def visible_entries(user):
     return _limit(Entry.objects.select_related("proposal__competition", "student", "program__faculty"), user)
 

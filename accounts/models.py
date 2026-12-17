@@ -14,6 +14,7 @@ class UserManager(BaseUserManager):
 class User(AbstractBaseUser):
     class Role(models.TextChoices):
         SUPERADMIN = "superadmin", "Superadmin"
+        ADMIN = "admin", "Admin"
         VIEWER = "viewer", "Viewer"
 
     email = models.EmailField(unique=True)
@@ -36,6 +37,11 @@ class User(AbstractBaseUser):
     def is_superadmin(self):
         return self.role == self.Role.SUPERADMIN
 
+    @property
+    def manages_incentive(self):
+        """Receipts, bank accounts, transfers and the budget, for the prodi they may see. Not the amounts in Settings."""
+        return self.role in (self.Role.SUPERADMIN, self.Role.ADMIN)
+
     def end_sessions(self):
         """Sign this person out everywhere: sessions are tied to the (unusable) password value."""
         self.set_unusable_password()
@@ -46,7 +52,7 @@ class User(AbstractBaseUser):
 
 
 class Scope(models.Model):
-    """What a viewer may see: one prodi or one whole faculty per row."""
+    """What an admin or viewer may see: one prodi or one whole faculty per row."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="scopes")
     program = models.ForeignKey("catalog.Program", on_delete=models.CASCADE, null=True, blank=True)

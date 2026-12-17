@@ -70,11 +70,18 @@ def viewer_context(request):
     }
 
 
-def superadmin_required(view):
-    @wraps(view)
-    def wrapped(request, *args, **kwargs):
-        if not request.viewer.is_authenticated or not request.viewer.is_superadmin:
-            raise PermissionDenied
-        return view(request, *args, **kwargs)
+def _only(allowed):
+    def decorator(view):
+        @wraps(view)
+        def wrapped(request, *args, **kwargs):
+            if not request.viewer.is_authenticated or not allowed(request.viewer):
+                raise PermissionDenied
+            return view(request, *args, **kwargs)
 
-    return wrapped
+        return wrapped
+
+    return decorator
+
+
+superadmin_required = _only(lambda viewer: viewer.is_superadmin)
+incentive_required = _only(lambda viewer: viewer.manages_incentive)

@@ -3,7 +3,7 @@ import re
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 
-from accounts.middleware import superadmin_required
+from accounts.middleware import incentive_required
 from accounts.models import audit
 from analytics.compare import compare
 from analytics.filters import FilterBar, year_label
@@ -59,7 +59,7 @@ def incentive_export(request):
     return download(incentive_workbook(wins), f"Incentive {bar.unit_title()}, {bar.title()}{kind}")
 
 
-@superadmin_required
+@incentive_required
 def budget_export(request):
     bar, category, reserve, b = incentive_budget(request)
     if not b:
