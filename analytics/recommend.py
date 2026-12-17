@@ -1,10 +1,12 @@
 """Fixed rules over the visible rows. Every result carries the numbers it is based on."""
 
+import re
 from collections import defaultdict
 
 from .metrics import change, group, percent, summary
 
 MIN_WINS_BEFORE = 3
+SAME_EDITION = 270  # days: a start this much later is a newer edition
 
 
 def steady_rate(wins, entries):
@@ -98,3 +100,47 @@ def supervisor_matches(rows, current_rows, administrative, rules, top=3):
     return [
         (field, sorted(people, key=lambda p: -steady_rate(p["wins"], p["teams"]))[:top]) for field, people in sorted(fields.items())
     ]
+
+
+_PART = re.compile(r"[\s\-–:,(]*\b(?:kategori|cabang|divisi|bidang)\b.*$", re.IGNORECASE)
+_EDITION = re.compile(r"\b(?:19|20)\d\d\b|\bvol(?:ume)?\b\.?\s*[\divxl.]+", re.IGNORECASE)
+
+
+def event_key(name):
+    """Same event whatever its category, year or volume: 'Lomba X 2026 Kategori Poster' -> 'lomba x'."""
+    short = _EDITION.sub(" ", _PART.sub("", name))
+    return re.sub(r"\W+", " ", short).strip().casefold() or name.casefold()
+
+
+def add_months(date, months):
+    month = date.month - 1 + months
+    year, month = date.year + month // 12, month % 12 + 1
+    last = [31, 29 if year % 4 == 0 and (year % 100 or year % 400 == 0) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+    return date.replace(year=year, month=month, day=min(date.day, last))
+
+
+def to_prepare(rows, today, rules):
+    """Competitions held a year ago that should come back soon, in steps of one month: [(until, events)]."""
+    events = defaultdict(list)
+    for r in rows:
+        if r.start and r.competition:
+            events[event_key(r.competition)].append(r)
+    limits = [add_months(today, n) for n in range(1, rules.prepare_months + 1)]
+    steps = [[] for _ in limits]
+    for mine in events.values():
+        newest = max(r.start for r in mine)
+        due = [r for r in mine if today <= add_months(r.start, 12) <= limits[-1] and (newest - r.start).days < SAME_EDITION]
+        if not due:
+            continue
+        first = min(r.start for r in due)
+        expected = add_months(first, 12)
+        names = sorted({r.competition for r in due})
+        step = next(i for i, limit in enumerate(limits) if expected <= limit)
+        steps[step].append({
+            "name": names[0] if len(names) == 1 else (_PART.sub("", names[0]).strip() or names[0]), "names": names,
+            "expected": expected, "days": (expected - today).days, "last": first,
+            "fields": sorted({r.field or "Not stated" for r in due}), "scopes": sorted({r.scope for r in due}),
+            "programs": sorted({r.program for r in due}), "supervisors": sorted({s for r in due for s in r.supervisors}),
+            **summary(due),
+        })  # fmt: skip
+    return [(limit, sorted(found, key=lambda e: (e["expected"], e["name"]))) for limit, found in zip(limits, steps)]

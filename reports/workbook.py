@@ -9,6 +9,7 @@ from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from analytics.incentive import KINDS, LEVELS, per_program
 from analytics.metrics import group, summary
 from imports.mapping import FIELDS
 from results.access import load_rows
@@ -111,4 +112,38 @@ def data_workbook(entries):
     entries = list(entries)
     book = Workbook(write_only=True)
     _sheet(book, "Data", entries, sorted({k for e in entries for k in e.extra}))
+    return _save(book)
+
+
+def incentive_workbook(wins):
+    """Totals per prodi, and one row per winning student with the part of the prize."""
+    book = Workbook(write_only=True)
+
+    def sheet(title, widths, head, rows, money):
+        ws = book.create_sheet(title)
+        ws.freeze_panes = "A2"
+        for i, width in enumerate(widths, start=1):
+            ws.column_dimensions[get_column_letter(i)].width = width
+        ws.append([_cell(ws, h, BOLD, HEAD_FILL) for h in head])
+        for values, font in rows:
+            cells = [_cell(ws, v, font) for v in values]
+            for i in money:
+                cells[i].number_format = "#,##0"
+            ws.append(cells)
+
+    table = per_program(wins)
+    keys = ("individual", "team", "odd", "even", "total")
+    rows = [([t["code"], t["faculty"], t["wins"], *(round(t[k]) for k in keys)], None) for t in table]
+    rows.append((["Total", "", sum(w.amount > 0 for w in wins), *(round(sum(t[k] for t in table)) for k in keys)], BOLD))
+    sheet("Per prodi", (12, 44, 10, 16, 16, 18, 18, 16),
+          ["Prodi", "Faculty", "Wins", "Individual", "Team", "Semester Gasal", "Semester Genap", "Total"], rows, range(3, 8))  # fmt: skip
+    kinds, levels = dict(KINDS), dict(LEVELS)
+    rows = [
+        ([w.proposal_no, m.nim, m.name, m.program, m.faculty, w.name, f"{w.end:%d-%m-%Y}",
+          "Gasal" if w.semester == "odd" else "Genap", f"Juara {w.rank}", kinds[w.kind], levels[w.level], w.size, w.amount, round(w.each)], None)
+        for w in wins if w.amount for m in w.members
+    ]  # fmt: skip
+    sheet("Per student", (18, 16, 30, 10, 36, 44, 12, 10, 10, 12, 14, 10, 16, 16),
+          ["Proposal No", "NIM", "Name", "Prodi", "Faculty", "Competition", "End date", "Semester", "Result", "Type", "Level",
+           "Team size", "Prize", "Part of this student"], rows, (12, 13))  # fmt: skip
     return _save(book)

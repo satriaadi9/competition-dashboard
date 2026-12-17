@@ -9,7 +9,8 @@ from django.views.decorators.http import require_POST
 from accounts.middleware import superadmin_required
 from accounts.models import audit
 from analytics.filters import Coverage, year_label
-from analytics.models import RuleSettings, SemesterDates
+from analytics.incentive import KINDS, LEVELS
+from analytics.models import DEFAULT_AMOUNTS, IncentiveRules, RuleSettings, SemesterDates
 from imports.mapping import LABELS
 from imports.models import ColumnMapping
 from imports.rebuild import rebuild
@@ -106,6 +107,20 @@ class SemesterForm(forms.ModelForm):
         widgets = {f: forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d") for f in fields}
 
 
+def read_amounts(post):
+    """Typed rupiah per key; 'Rp 1.500.000' and '1500000' are the same. Returns (amounts, labels that are wrong)."""
+    amounts, wrong = {}, []
+    for key in DEFAULT_AMOUNTS:
+        typed = post.get(f"amount-{key}", "").strip().lower().removeprefix("rp").replace(".", "").replace(",", "").replace(" ", "")
+        if typed == "":
+            typed = "0"
+        if typed.isascii() and typed.isdecimal() and len(typed) <= 10:
+            amounts[key] = int(typed)
+        else:
+            wrong.append("Juara {2}, {0}, {1}".format(*key.split("-")))
+    return amounts, wrong
+
+
 @superadmin_required
 def settings_page(request):
     years = Coverage().years()
@@ -116,6 +131,21 @@ def settings_page(request):
     part = request.POST.get("part")
     dates = SemesterForm(request.POST if part == "semesters" else None, instance=SemesterDates.for_year(year)) if year else None
     if request.method == "POST":
+        if part == "incentive" and year:
+            if "reset" in request.POST:
+                IncentiveRules.objects.filter(year=year).delete()
+                wrong = []
+            else:
+                amounts, wrong = read_amounts(request.POST)
+                if not wrong:
+                    dikti = request.POST.get("dikti", "").strip()[:5000]
+                    IncentiveRules.objects.update_or_create(year=year, defaults={"amounts": amounts, "dikti": dikti})
+            if wrong:
+                messages.error(request, f"Not saved. Type a whole amount in rupiah for: {'; '.join(wrong)}.")
+            else:
+                audit(request.user, "incentive amounts", year_label(year), "reset" if "reset" in request.POST else str(amounts))
+                messages.success(request, f"Incentive amounts for {year_label(year)} saved.")
+            return redirect(f"{request.path}?year={year}#incentive")
         if part == "semesters" and year:
             if "reset" in request.POST:
                 SemesterDates.objects.filter(year=year).delete()
@@ -142,10 +172,16 @@ def settings_page(request):
             audit(request.user, "active students", year_label(year))
             messages.success(request, f"Active students for {year_label(year)} saved.")
             return redirect(f"{request.path}?year={year}")
+    incentive = IncentiveRules.for_year(year) if year else None
+    grids = incentive and [
+        (label, [(f"Juara {r}", [(f"{kind}-{level}-{r}", incentive.amount(kind, level, r), name) for level, name in LEVELS]) for r in "123"])
+        for kind, label in KINDS
+    ]
     counts = dict(ActiveStudents.objects.filter(year=year or 0).values_list("program", "count"))
     for p in programs:
         p.count = counts.get(p.pk, "")
     return render(
         request, "catalog/settings.html",
-        {"form": form, "dates": dates, "programs": programs, "year": year, "years": [(y, year_label(y)) for y in years]},
+        {"form": form, "dates": dates, "programs": programs, "year": year,
+         "incentive": incentive, "grids": grids, "levels": [name for _, name in LEVELS], "years": [(y, year_label(y)) for y in years]},
     )  # fmt: skip

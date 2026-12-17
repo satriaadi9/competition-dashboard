@@ -7,10 +7,10 @@ from accounts.models import audit
 from analytics.compare import compare
 from analytics.filters import FilterBar
 from analytics.metrics import group, summary
-from analytics.views import monthly_chart, rank_by_scope, rate_chart, search_entries, tiles
+from analytics.views import incentive_wins, monthly_chart, rank_by_scope, rate_chart, search_entries, tiles
 from results.access import filtered_entries, load_rows
 
-from .workbook import data_workbook, raker_workbook
+from .workbook import incentive_workbook, data_workbook, raker_workbook
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -48,6 +48,12 @@ def raker_export(request):
     content = raker_workbook(request.viewer, entries.order_by("proposal__proposal_no", "student__nim"), bar.filters, title)
     audit(request.user, "export RAKER workbook", title)
     return _download(content, title)
+
+
+def incentive_export(request):
+    bar, wins, _ = incentive_wins(request)
+    audit(request.user, "export incentive", bar.title())
+    return _download(incentive_workbook(wins), f"Incentive {bar.unit_title()}, {bar.title()}")
 
 
 def data_export(request):

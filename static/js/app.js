@@ -45,16 +45,16 @@
       };
     },
     bars(s) {
-      const end = s.percent ? "%" : "";
+      const end = s.percent ? "%" : "", text = (v) => v.toFixed(s.decimals || 0) + end;
       return {
         height: (s.line ? 30 : 10) + s.categories.length * 28,
         option: {
           ...base,
-          tooltip: { ...base.tooltip, trigger: "item", formatter: (p) => `${escape(p.name)}<br><b>${Math.round(p.value)}${end}</b> ${escape(s.name.toLowerCase())}<br>${escape((s.notes || [])[p.dataIndex] || "")}` },
+          tooltip: { ...base.tooltip, trigger: "item", formatter: (p) => `${escape(p.name)}<br><b>${text(p.value)}</b> ${escape(s.name.toLowerCase())}<br>${escape((s.notes || [])[p.dataIndex] || "")}` },
           grid: { left: 16, right: 44, top: s.line ? 24 : 4, bottom: 4, containLabel: true },
           xAxis: valueAxis({ ...plainAxis, max: s.percent ? 100 : undefined }),
           yAxis: nameAxis(s.categories, { inverse: true, axisLabel: { color: INK, interval: 0, formatter: (t) => clip(t, 38) } }),
-          series: [{ type: "bar", data: s.data.map((v, i) => (s.faded && s.faded[i] ? { value: v, itemStyle: { color: MUTED } } : v)), markLine: reference(s.line), barMaxWidth: 16, itemStyle: { color: MARK, borderRadius: [0, 4, 4, 0] }, label: { show: true, position: "right", color: INK, formatter: (p) => Math.round(p.value) + end } }],
+          series: [{ type: "bar", data: s.data.map((v, i) => (s.faded && s.faded[i] ? { value: v, itemStyle: { color: MUTED } } : v)), markLine: reference(s.line), barMaxWidth: 16, itemStyle: { color: MARK, borderRadius: [0, 4, 4, 0] }, label: { show: true, position: "right", color: INK, formatter: (p) => text(p.value) } }],
         },
       };
     },

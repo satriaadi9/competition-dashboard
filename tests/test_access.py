@@ -27,8 +27,8 @@ from results.models import Entry, Proposal, Student
 from .base import HAVE_REAL_FILES, REAL_FILES, import_file, real, row, simple, superadmin
 
 BACKEND = "allauth.account.auth_backends.AuthenticationBackend"
-PAGES = ["overview", "prodi", "competitions", "students", "supervisors", "simkatmawa", "forecast", "recommendations", "data", "report"]
-EXPORTS = ["data_export", "raker_export"]
+PAGES = ["overview", "prodi", "competitions", "students", "supervisors", "simkatmawa", "incentive", "forecast", "recommendations", "data", "report"]
+EXPORTS = ["data_export", "raker_export", "incentive_export"]
 ADMIN_PAGES = ["import_list", "mappings", "user_list", "user_new", "settings", "audit_log", "record_new"]
 
 
@@ -157,6 +157,18 @@ class NoLeakTest(TestCase):
         self.assertEqual(str(page["finished"]), "even semester 2025/26")
         self.assertFalse(any("went from" in r for a in page["attention"] for r in a["reasons"]))
         self.assertIn(135, [e["entries"] for e in page["low_events"]])
+
+    def test_incentive_adds_up(self):
+        self.client.force_login(superadmin(), BACKEND)
+        page = self.client.get(reverse("incentive") + "?year=all").context
+        self.assertEqual((page["wins"], page["paid"]), (284, 240))  # 44 regional wins have no amount
+        self.assertEqual(sum(r["total"] for r in page["rules"]), page["total"]["total"])
+        self.assertEqual(sum(r["wins"] * r["amount"] for r in page["rules"]), page["total"]["total"])
+        years = [self.client.get(reverse("incentive") + f"?year={y}").context["total"]["total"] for y in (2025, 2026)]
+        self.assertEqual(sum(years), page["total"]["total"])
+        one = Program.objects.get(code="PSY")
+        alone = self.client.get(reverse("incentive") + f"?year=all&unit=p-{one.pk}").context["total"]["total"]
+        self.assertEqual(alone, next(p["total"] for p in page["prodi"] if p["code"] == "PSY"))
 
     def test_raker_workbook(self):
         self.client.force_login(superadmin(), BACKEND)

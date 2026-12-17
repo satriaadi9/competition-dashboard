@@ -50,7 +50,7 @@ class ViewerMiddleware:
 
 NAV_PAGES = [
     ("overview", "Overview"), ("prodi", "Prodi"), ("competitions", "Competitions"), ("students", "Students"),
-    ("supervisors", "Supervisors"), ("simkatmawa", "Simkatmawa"), ("forecast", "Forecast"), ("recommendations", "Recommendations"),
+    ("supervisors", "Supervisors"), ("simkatmawa", "Simkatmawa"), ("incentive", "Incentive"), ("forecast", "Forecast"), ("recommendations", "Recommendations"),
     ("data", "Data"),
 ]  # fmt: skip
 NAV_ADMIN = [

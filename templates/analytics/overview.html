@@ -3,6 +3,7 @@
 {% include "_head.html" with title="Overview" %}
 {% include "_filters.html" %}
 {% if bar.years %}
+{% if prepare %}<p class="reminder"><b>Competitions to prepare for:</b> {% for until, events in prepare %}{{ events|length }} {% if forloop.first %}expected to start within 1 month{% else %}in {{ forloop.counter0 }} to {{ forloop.counter }} months{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url 'recommendations' %}{% if bar.unit %}?unit={{ bar.unit }}{% endif %}#prepare">See the list</a></p>{% endif %}
 {% include "_tiles.html" %}
 {% if comparison %}<p class="note">Compared with {{ comparison.basis }}.{% if late %} Those same months had {{ late.known }} wins then and {{ late.final }} once late results were in, so expect this year's numbers to rise too.{% endif %}{% if forecast %} Forecast for {{ forecast.horizon|day }}: {{ forecast.expected }} wins, between {{ forecast.low }} and {{ forecast.high }}. <a href="{% url 'forecast' %}{% if qs %}?{{ qs }}{% endif %}">See the forecast</a>{% endif %}</p>{% endif %}
 <div class="grid">

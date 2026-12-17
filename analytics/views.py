@@ -6,10 +6,12 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import render
+from django.utils import timezone
 
 from catalog.models import ActiveStudents, Supervisor
 from results.access import filtered_entries, load_rows, team_sizes, uc_totals, visible_entries
 
+from . import incentive as money
 from . import recommend
 from .compare import compare
 from .forecast import MIN_WINS, forecast
@@ -257,12 +259,14 @@ def overview(request):
         known = summary(comparison.rows)["wins"]
         if final > known:
             late = {"known": known, "final": final}
+    prepare = recommend.to_prepare(load_rows(request.viewer, f.all_time()), timezone.localdate(), RuleSettings.load())
     faculties = sorted(group(rows, "faculty").items(), key=lambda i: (-i[1]["wins"], -i[1]["entries"]))
     benchmark = None
     if not request.viewer.is_superadmin or bar.unit:
         benchmark = {"uc": uc_totals(f), "mine": now}
     return page(
         request, "analytics/overview.html", bar, now=now, tiles=tiles(now, comparison), comparison=comparison,
+        prepare=prepare if any(events for _, events in prepare) else None,
         late=late, monthly=monthly_chart(bar, rows, comparison), ranks=rank_by_scope(rows), benchmark=benchmark,
         faculties=faculties if len(faculties) > 1 else None,
         forecast=year_forecast(bar, request.viewer) if bar.years and f.year == bar.years[0] and f.span == "full" else None,
@@ -475,6 +479,50 @@ def simkatmawa(request):
     )  # fmt: skip
 
 
+def incentive_wins(request):
+    """Filter bar and wins for the Incentive page and its export, so both always match."""
+    bar = FilterBar(request, with_rank=True)
+    rows = load_rows(request.viewer, bar.filters)
+    wins = money.winners(rows, team_sizes({r.proposal_no for r in rows if r.win}))
+    kind = request.GET.get("kind", "")
+    kind = kind if kind in dict(money.KINDS) else ""
+    return bar, [w for w in wins if not kind or w.kind == kind], kind
+
+
+def incentive(request):
+    bar, wins, kind = incentive_wins(request)
+    prodi = money.per_program(wins)
+    paid = [w for w in wins if w.amount]
+    total = {k: sum(p[k] for p in prodi) for k in ("individual", "team", "odd", "even", "total")}
+    million = lambda v: round(float(v) / 1_000_000, 1)  # noqa: E731
+    shown = [p for p in prodi if p["total"]]
+    by_prodi = by_month = None
+    if len(shown) > 1:
+        by_prodi = chart(
+            "Incentive per prodi", "In million rupiah. A team prize is divided equally over its members.",
+            {"type": "bars", "decimals": 1, "name": "Million rupiah", "categories": [p["code"] for p in shown],
+             "data": [million(p["total"]) for p in shown], "notes": [f"{p['wins']} wins with an incentive" for p in shown]},
+        )  # fmt: skip
+    if paid:
+        sums = defaultdict(int)
+        for w in paid:
+            sums[w.end.replace(day=1)] += w.share
+        months = month_list(min(sums), max(sums))
+        by_month = chart(
+            "Incentive per month", "In million rupiah, by the month the competition ended.",
+            {"type": "columns", "categories": [f"{m:%b}" if bar.filters.year else f"{m:%b %Y}" for m in months],
+             "series": [{"name": "Million rupiah", "data": [million(sums[m]) for m in months]}]},
+            ["Month", "Rupiah"], [[f"{m:%B %Y}", f"{round(sums[m]):,}".replace(",", ".")] for m in months],
+        )  # fmt: skip
+    return page(
+        request, "analytics/incentive.html", bar, prodi=prodi, total=total, paid=len(paid), wins=len(wins),
+        unpaid=len(wins) - len(paid), dikti=sum(w.level == "dikti" for w in wins), rules=money.per_rule(paid),
+        by_prodi=by_prodi, by_month=by_month, ranks=RANKS[:3], kinds=money.KINDS, kind=kind,
+        levels=dict(money.LEVELS), mixed=any(w.size > len(w.members) for w in paid),
+        page=Paginator(paid, 50).get_page(request.GET.get("page")),
+    )  # fmt: skip
+
+
 def recommendations(request):
     bar = FilterBar(request, default_all=True)
     viewer, rules = request.viewer, RuleSettings.load()
@@ -541,7 +589,8 @@ def recommendations(request):
         low_events=low, strong=strong, coach=coach, attention=attention, supervisors=matches,
         drop_chart=drop_chart, low_chart=low_chart, student_chart=student_chart, load_chart=load_chart,
         type_heat=type_chart(types), finished=finished, running=state.running, incomplete=state.incomplete, missing=state.missing,
-        min_wins_before=recommend.MIN_WINS_BEFORE,
+        min_wins_before=recommend.MIN_WINS_BEFORE, prepare=recommend.to_prepare(rows, timezone.localdate(), rules),
+        low_names={e["name"] for e in low},
     )  # fmt: skip
 
 

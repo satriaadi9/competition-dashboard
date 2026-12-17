@@ -5,12 +5,19 @@
 <section><h2>Recommendation rules</h2><form method="post" style="max-width:620px">{% csrf_token %}<input type="hidden" name="part" value="rules">
 <table><tbody>{% for f in form %}<tr><td><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f.errors }}</td><td class="n">{{ f }}</td></tr>{% endfor %}</tbody></table>
 <p style="margin-top:10px"><button class="primary">Save rules</button></p></form></section>
-{% if year %}<section><h2>Academic year</h2><p class="note">The two sections below are for the year you choose here.</p>
+{% if year %}<section><h2>Academic year</h2><p class="note">The sections below are for the year you choose here.</p>
 <p class="actions">{% for y, label in years %}{% if y == year %}<b>{{ label }}</b>{% else %}<a href="?year={{ y }}">{{ label }}</a>{% endif %}{% endfor %}</p></section>
 <section><h2>Semester dates {{ year }}/{{ year|add:1 }}</h2><p class="note">Used for the Odd and Even choices in the Period filter, and to decide when a prodi can be judged in Recommendations.</p>
 <form method="post" action="?year={{ year }}">{% csrf_token %}<input type="hidden" name="part" value="semesters">{{ dates.non_field_errors }}
 <div class="form" style="max-width:1100px">{% for f in dates %}<div><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{{ f.errors }}</div>{% endfor %}</div>
 <p class="actions" style="margin-top:10px"><button class="primary">Save semester dates</button>{% if dates.instance.pk %}<button name="reset" value="1" formnovalidate>Use the usual dates</button>{% endif %}</p></form></section>
+<section id="incentive"><h2>Incentive amounts {{ year }}/{{ year|add:1 }}</h2><p class="note">Rupiah per win. Used for this year and for later years, until you save other amounts there. 0 means no incentive. The team amount is for the whole team.{% if not incentive.pk %} These are the default amounts.{% elif incentive.year != year %} These are the amounts saved for {{ incentive.year }}/{{ incentive.year|add:1 }}.{% endif %}</p>
+<form method="post" action="?year={{ year }}">{% csrf_token %}<input type="hidden" name="part" value="incentive">
+{% for label, lines in grids %}<div class="scroll" style="max-width:760px;margin-bottom:14px"><table><thead><tr><th>{{ label }}</th>{% for l in levels %}<th class="n">{{ l }}</th>{% endfor %}</tr></thead><tbody>
+{% for rank, cells in lines %}<tr><td class="nowrap">{{ rank }}</td>{% for key, amount, level in cells %}<td class="n"><input name="amount-{{ key }}" value="{{ amount|rp }}" inputmode="numeric" aria-label="{{ label }}, {{ level }}, {{ rank }}" class="money"></td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endfor %}
+<p><label for="dikti"><b>Counts as Dikti</b></label><br><span class="note">One word or name per line. A win gets the Dikti amount when the competition name or the organizer contains it. The files do not say which competitions are from Dikti.</span><br>
+<textarea id="dikti" name="dikti" rows="8" style="width:100%;max-width:520px">{{ incentive.dikti }}</textarea></p>
+<p class="actions"><button class="primary">Save incentive amounts</button>{% if incentive.pk and incentive.year == year %}<button name="reset" value="1">Remove the amounts of this year</button>{% endif %}</p></form></section>
 <section><h2>Active students per prodi</h2><p class="note">Optional. The Excel files do not contain this. When filled in, the Prodi page shows which share of the students took part.</p>
 <form method="post" action="?year={{ year }}">{% csrf_token %}<input type="hidden" name="part" value="students"><table class="compact"><tbody>
 {% for p in programs %}<tr><td><label for="count-{{ p.pk }}">{{ p.code }}</label></td><td class="muted">{{ p.faculty.name }}</td><td class="n"><input type="number" min="0" id="count-{{ p.pk }}" name="count-{{ p.pk }}" value="{{ p.count }}" style="width:100px"></td></tr>{% endfor %}</tbody></table>

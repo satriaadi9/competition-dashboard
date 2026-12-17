@@ -57,3 +57,9 @@ def link(url, text):
     if not safe:
         return url
     return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>', url, text)
+
+
+@register.filter
+def rp(value):
+    """1500000 -> Rp 1.500.000"""
+    return "–" if value is None else f"Rp {round(value):,}".replace(",", ".")

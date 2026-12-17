@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Incentive{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Incentive</h1><p class="muted">{{ bar.unit_title }}. {{ bar.title }}.{% if bar.coverage.as_of %} Data as of {{ bar.coverage.as_of|day }}.{% endif %}</p></div>
+<div class="actions">{% if viewer.is_superadmin %}<a class="button" href="{% url 'settings' %}{% if bar.filters.year %}?year={{ bar.filters.year }}{% endif %}#incentive">Change the amounts</a>{% endif %}<a class="button" href="{% url 'incentive_export' %}{% querystring page=None %}">Download as Excel</a></div></div>
+{% include "_filters.html" %}
+{% if bar.years %}
+<div class="tiles money-tiles">
+<div class="tile"><div class="muted">Total incentive</div><div class="value">{{ total.total|rp }}</div></div>
+<div class="tile"><div class="muted">Semester Gasal</div><div class="value">{{ total.odd|rp }}</div></div>
+<div class="tile"><div class="muted">Semester Genap</div><div class="value">{{ total.even|rp }}</div></div>
+<div class="tile"><div class="muted">Wins with an incentive</div><div class="value">{{ paid }}</div><div class="small muted">of {{ wins }} wins</div></div>
+</div>
+<p class="note">What the winners should receive under the rules, calculated from the results. It is not a record of payments. The semester follows the date the competition ended.{% if unpaid %} {{ unpaid }} {{ unpaid|pluralize:"win has,wins have" }} no incentive, because the amount for that level is 0.{% endif %}{% if not dikti %} No win here counts as Dikti{% if viewer.is_superadmin %}; set which competitions do in <a href="{% url 'settings' %}#incentive">Settings</a>{% endif %}.{% endif %}</p>
+<div class="grid">
+{% include "_chart.html" with c=by_prodi id="c-prodi" %}
+{% include "_chart.html" with c=by_month id="c-month" %}
+</div>
+<section><h2>Per prodi</h2><p class="note">A team prize is divided equally over its members, so a team from several prodi is shared between them and nothing counts twice. Such a win is listed for each of those prodi.</p>
+<div class="scroll"><table><thead><tr><th>Prodi</th><th>Faculty</th><th class="n">Wins</th><th class="n">Individual</th><th class="n">Team</th><th class="n">Gasal</th><th class="n">Genap</th><th class="n">Total</th></tr></thead><tbody>
+{% for p in prodi %}<tr><td class="nowrap">{{ p.code }}</td><td class="muted">{{ p.faculty }}</td><td class="n">{{ p.wins }}</td><td class="n">{{ p.individual|rp }}</td><td class="n">{{ p.team|rp }}</td><td class="n">{{ p.odd|rp }}</td><td class="n">{{ p.even|rp }}</td><td class="n"><b>{{ p.total|rp }}</b></td></tr>{% empty %}<tr><td colspan="8">No wins in this selection.</td></tr>{% endfor %}</tbody>
+{% if prodi|length > 1 %}<tfoot><tr><td>Total</td><td></td><td class="n">{{ paid }}</td><td class="n">{{ total.individual|rp }}</td><td class="n">{{ total.team|rp }}</td><td class="n">{{ total.odd|rp }}</td><td class="n">{{ total.even|rp }}</td><td class="n">{{ total.total|rp }}</td></tr></tfoot>{% endif %}</table></div></section>
+{% if rules %}<section><h2>How the total is built up</h2>{% if mixed %}<p class="note">For teams with members outside this selection, only the part of the members in it is counted.</p>{% endif %}
+<div class="scroll"><table class="compact"><thead><tr><th>Type</th><th>Level</th><th>Result</th><th class="n">Wins</th><th class="n">Per win</th><th class="n">Amount</th></tr></thead><tbody>
+{% for r in rules %}<tr><td>{{ r.kind }}</td><td>{{ r.level }}</td><td class="nowrap">Juara {{ r.rank }}</td><td class="n">{{ r.wins }}</td><td class="n">{{ r.amount|rp }}</td><td class="n">{{ r.total|rp }}</td></tr>{% endfor %}</tbody></table></div></section>
+<section><h2>Winners</h2>
+<div class="scroll"><table><thead><tr><th>Ended</th><th style="min-width:220px">Competition</th><th style="min-width:200px">Students</th><th>Prodi</th><th>Result</th><th>Type</th><th>Level</th><th class="n">Prize</th><th class="n">This selection</th></tr></thead><tbody>
+{% for w in page %}<tr><td class="nowrap">{{ w.end|day }}</td><td><a href="{% url 'record' w.proposal_no %}">{{ w.name }}</a></td><td>{% for m in w.members|slice:":4" %}{{ m.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if w.members|length > 4 %} and {{ w.members|length|add:"-4" }} more{% endif %}</td><td>{{ w.programs|join:", " }}</td><td class="nowrap">Juara {{ w.rank }}</td><td class="nowrap">{% if w.kind == "team" %}Team of {{ w.size }}{% else %}Individual{% endif %}</td><td>{{ levels|get:w.level }}</td><td class="n">{{ w.amount|rp }}</td><td class="n">{{ w.share|rp }}</td></tr>{% empty %}<tr><td colspan="9">No wins with an incentive.</td></tr>{% endfor %}</tbody></table></div>
+{% include "_pager.html" with p=page %}</section>{% endif %}
+{% else %}<p>No results have been imported yet.</p>{% endif %}
+{% endblock %}

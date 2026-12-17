@@ -2,6 +2,7 @@
 
 from collections import Counter
 from dataclasses import dataclass
+from datetime import date
 
 from django.db.models import Count, Q
 
@@ -70,6 +71,9 @@ class Row:
     credit: int = 0
     sup1: str | None = None
     sup2: str | None = None
+    participant: str = ""
+    organizer: str = ""
+    start: date | None = None
     supervisors: tuple = ()
 
     @property
@@ -113,7 +117,7 @@ def load_rows(user, filters):
     names = ["proposal__proposal_no", "student__nim", "program__code", "program__faculty__name", "proposal__end_date",
              "proposal__rank", *(f"proposal__{s}" for s in _SHARED), "student__name", "proposal__competition__name",
              "proposal__simkatmawa", "proposal__credit", "proposal__supervisor1__name",
-             "proposal__supervisor2__name"]  # fmt: skip
+             "proposal__supervisor2__name", "proposal__participant", "proposal__organizer", "proposal__start_date"]  # fmt: skip
     rows = []
     # Fixed order, so ties always show the same way.
     for values in filtered_entries(user, filters).order_by("proposal__proposal_no", "student__nim").values_list(*names):

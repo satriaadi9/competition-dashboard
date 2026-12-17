@@ -22,6 +22,9 @@ class RuleSettings(models.Model):
     )
     prodi_no_win_entries = models.PositiveIntegerField("Prodi: no win from at least this many entries", default=5)
     supervisor_teams = models.PositiveIntegerField("Supervisor: at least this many teams in a field", default=3)
+    prepare_months = models.PositiveIntegerField(
+        "Competitions to prepare for: months ahead", default=2, validators=[MinValueValidator(1), MaxValueValidator(6)]
+    )
 
     @classmethod
     def load(cls):
@@ -54,3 +57,37 @@ class SemesterDates(models.Model):
             raise ValidationError("The dates must follow each other: odd start, odd end, even start, even end.")
         if dates[0] < dt.date(self.year, 8, 1) or dates[3] > dt.date(self.year + 1, 7, 31):
             raise ValidationError(f"Use dates from 1 Aug {self.year} to 31 Jul {self.year + 1}, the academic year of the reports.")
+
+
+# Rupiah per win. Keys: individual or team, level, Juara.
+DEFAULT_AMOUNTS = {
+    f"{kind}-{level}-{rank}": amount
+    for kind, levels in {
+        "individual": {"dikti": (2_500_000, 2_000_000, 1_500_000), "international": (1_750_000, 1_500_000, 1_250_000),
+                       "national": (1_500_000, 1_250_000, 1_000_000), "regional": (0, 0, 0)},
+        "team": {"dikti": (4_000_000, 3_500_000, 3_000_000), "international": (3_500_000, 3_000_000, 2_500_000),
+                 "national": (3_000_000, 2_500_000, 2_000_000), "regional": (0, 0, 0)},
+    }.items()
+    for level, amounts in levels.items()
+    for rank, amount in zip("123", amounts)
+}  # fmt: skip
+DEFAULT_DIKTI = "Puspresnas\nPusat Prestasi Nasional\nBalai Pengembangan Talenta Indonesia\nBelmawa\nDitjen Dikti\nKemdiktisaintek\nKemendikbud\nKemdikbud"
+
+
+class IncentiveRules(models.Model):
+    """Amounts from one academic year on, until a later year has its own."""
+
+    year = models.PositiveIntegerField(unique=True)
+    amounts = models.JSONField(default=dict)
+    dikti = models.TextField(blank=True)
+
+    @classmethod
+    def usual(cls, year):
+        return cls(year=year, amounts=dict(DEFAULT_AMOUNTS), dikti=DEFAULT_DIKTI)
+
+    @classmethod
+    def for_year(cls, year):
+        return cls.objects.filter(year__lte=year).order_by("-year").first() or cls.usual(year)
+
+    def amount(self, kind, level, rank):
+        return int(self.amounts.get(f"{kind}-{level}-{rank}", 0))

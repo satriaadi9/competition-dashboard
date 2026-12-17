@@ -40,6 +40,18 @@ Only emails listed under **Users** can enter, whatever Google account they have.
 
 A wrong import can be undone on its own page. A wrong value can be corrected from the record, and the correction stays when you import again.
 
+## Incentive
+
+**Incentive** shows what the winners should receive, per prodi, with all filters and an Excel download. It is calculated from the results, not from payments.
+
+- Amounts are set per academic year in **Settings** and hold for later years until you save others.
+- A team prize is divided equally over the members, so prodi totals add up to the university total.
+- Regional wins have no amount by default. Dikti wins are recognised by the words you list in Settings, because the files do not mark them.
+
+## Reminders
+
+**Overview** and **Recommendations** show competitions that started a year ago and should come back within the next 2 months (change the number in Settings). The date is an estimate: check the organizer.
+
 ## How numbers are counted
 
 - One proposal is one entry, and one win if it is Juara 1, 2 or 3. Winning students are shown separately.
