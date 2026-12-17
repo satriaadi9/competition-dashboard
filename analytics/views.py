@@ -266,7 +266,7 @@ def overview(request):
         benchmark = {"uc": uc_totals(f), "mine": now}
     return page(
         request, "analytics/overview.html", bar, now=now, tiles=tiles(now, comparison), comparison=comparison,
-        prepare=prepare if any(events for _, events in prepare) else None,
+        prepare=prepare if any(high for _, high, _ in prepare) else None,
         late=late, monthly=monthly_chart(bar, rows, comparison), ranks=rank_by_scope(rows), benchmark=benchmark,
         faculties=faculties if len(faculties) > 1 else None,
         forecast=year_forecast(bar, request.viewer) if bar.years and f.year == bar.years[0] and f.span == "full" else None,
@@ -482,15 +482,18 @@ def simkatmawa(request):
 def incentive_wins(request):
     """Filter bar and wins for the Incentive page and its export, so both always match."""
     bar = FilterBar(request, with_rank=True)
-    rows = load_rows(request.viewer, bar.filters)
+    rows = load_rows(request.viewer, replace(bar.filters, category=""))  # its own choice, below
     wins = money.winners(rows, team_sizes({r.proposal_no for r in rows if r.win}))
     kind = request.GET.get("kind", "")
     kind = kind if kind in dict(money.KINDS) else ""
-    return bar, [w for w in wins if not kind or w.kind == kind], kind
+    wins = [w for w in wins if not kind or w.kind == kind]
+    category = money.chosen_category(request)
+    return bar, *money.split_category(wins, category), kind, category
 
 
 def incentive(request):
-    bar, wins, kind = incentive_wins(request)
+    bar, wins, others, kind, category = incentive_wins(request)
+    hidden = [w for w in others if w.amount and w.payees]
     prodi = money.per_program(wins)
     paid = [w for w in wins if w.amount and w.payees]
     sent = defaultdict(int)
@@ -524,6 +527,7 @@ def incentive(request):
         request, "analytics/incentive.html", bar, prodi=prodi, total=total, paid=len(paid), wins=len(wins),
         excluded=sum(w.excluded for w in wins), skipped=sum(len(w.members) - len(w.payees) for w in wins if w.amount), unpaid=sum(not w.amount and not w.excluded for w in wins), dikti=sum(w.level == "dikti" for w in wins), rules=money.per_rule(paid),
         by_prodi=by_prodi, by_month=by_month, ranks=RANKS[:3], kinds=money.KINDS, kind=kind,
+        categories=money.CATEGORIES, category=category, hidden=len(hidden), hidden_total=round(sum(w.share for w in hidden)),
         levels=dict(money.LEVELS), mixed=any(w.size > len(w.members) for w in paid),
         page=Paginator(paid, 50).get_page(request.GET.get("page")),
     )  # fmt: skip

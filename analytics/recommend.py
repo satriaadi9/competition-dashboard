@@ -120,7 +120,7 @@ def add_months(date, months):
 
 
 def to_prepare(rows, today, rules):
-    """Competitions held a year ago that should come back soon, in steps of one month: [(until, events)]."""
+    """Competitions held a year ago that should come back soon, in steps of one month: [(until, high win rate, others)]."""
     events = defaultdict(list)
     for r in rows:
         if r.start and r.competition:
@@ -143,4 +143,9 @@ def to_prepare(rows, today, rules):
             "programs": sorted({r.program for r in due}), "supervisors": sorted({s for r in due for s in r.supervisors}),
             **summary(due),
         })  # fmt: skip
-    return [(limit, sorted(found, key=lambda e: (e["expected"], e["name"]))) for limit, found in zip(limits, steps)]
+    result = []
+    for limit, found in zip(limits, steps):
+        found.sort(key=lambda e: (-steady_rate(e["wins"], e["entries"]), e["expected"], e["name"]))
+        high = [e for e in found if e["wins"] and e["rate"] >= rules.prepare_rate]
+        result.append((limit, high, [e for e in found if e not in high]))
+    return result

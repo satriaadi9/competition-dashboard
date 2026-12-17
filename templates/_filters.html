@@ -17,7 +17,9 @@
 <optgroup label="Prodi">{% for v, label in bar.unit_options.programs %}<option value="{{ v }}"{% if v == bar.unit %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>
 <optgroup label="Faculty">{% for v, label in bar.unit_options.faculties %}<option value="{{ v }}"{% if v == bar.unit %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup></select></label>
 {% endif %}
-{% for name, label, options, chosen in bar.dimension_options %}{% if options %}
+{% for name, label, options, chosen in bar.dimension_options %}{% if categories and name == "category" %}
+<label>Category<select name="type" id="f-type">{% for v, text in categories %}<option value="{{ v }}"{% if v == category %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+{% elif options %}
 <label>{{ label }}<select name="{{ name }}" id="f-{{ name }}"><option value="">All</option>
 {% for v in options %}<option value="{{ v }}"{% if v == chosen %} selected{% endif %}>{{ v|short }}</option>{% endfor %}</select></label>
 {% endif %}{% endfor %}

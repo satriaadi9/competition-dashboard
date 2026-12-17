@@ -97,7 +97,7 @@ class PrepareTest(TestCase):
     today = dt.date(2026, 12, 17)
 
     def names(self, *rows):
-        return [[e["name"] for e in events] for _, events in to_prepare(rows, self.today, RuleSettings())]
+        return [[e["name"] for e in events] for _, events, _ in to_prepare(rows, self.today, RuleSettings())]
 
     def test_month_steps(self):
         rows = [win(str(i), competition=c, start=s) for i, (c, s) in enumerate([
@@ -112,6 +112,16 @@ class PrepareTest(TestCase):
         day = dt.date(2026, 1, 10)
         self.assertEqual(self.names(win("1", competition="Seni Kategori A", start=day), win("2", competition="Seni Kategori B", start=day)), [["Seni"], []])
         self.assertEqual(self.names(win("1", competition="Cup 2026", start=day), win("2", competition="Cup 2027", start=dt.date(2026, 12, 1))), [[], []])
+
+    def test_high_win_rate_only_best_record_first(self):
+        day = dt.date(2026, 1, 5)
+        results = {"Single": "1", "Triple": "111", "Half": "1P", "Low": "1PP", "None": "PP"}
+        rows = [win(f"{c}{i}", competition=c, start=day, rank=r) for c, ranks in results.items() for i, r in enumerate(ranks)]
+        _, high, others = to_prepare(rows, self.today, RuleSettings())[0]
+        self.assertEqual([e["name"] for e in high], ["Triple", "Single", "Half"])
+        self.assertEqual([e["name"] for e in others], ["Low", "None"])
+        _, high, _ = to_prepare(rows, self.today, RuleSettings(prepare_rate=0))[0]
+        self.assertNotIn("None", [e["name"] for e in high])  # never without a win
 
     def test_end_of_february(self):
         self.assertEqual(add_months(dt.date(2028, 2, 29), 12), dt.date(2029, 2, 28))
@@ -206,6 +216,9 @@ class ReceiptTest(TestCase):
                 self.assertEqual(sorted({r["line"].win.proposal_no for r in rows}), numbers, (name, choice))
             ws = load_workbook(io.BytesIO(self.client.get(reverse("receipt_export") + self.query + choice).content)).active
             self.assertEqual(sum(str(ws.cell(r, 2).value or "").isdigit() for r in range(4, 12)), len(rows), choice)
+        for choice, total, hidden in (("", 4_500_000, 1), ("&type=non", 1_500_000, 2), ("&type=all", 6_000_000, 0)):
+            page = self.client.get(reverse("incentive") + "?year=2026" + choice).context
+            self.assertEqual((page["total"]["total"], page["hidden"]), (total, hidden), choice)
         page = self.client.get(self.url)
         self.assertEqual((page.context["hidden"], page.context["orphans"]), (1, []))  # a transfer out of view is not an orphan
         self.save([])  # saving the academic list leaves the other transfer alone

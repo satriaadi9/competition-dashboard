@@ -160,14 +160,14 @@ class NoLeakTest(TestCase):
 
     def test_incentive_adds_up(self):
         self.client.force_login(superadmin(), BACKEND)
-        page = self.client.get(reverse("incentive") + "?year=all").context
+        page = self.client.get(reverse("incentive") + "?year=all&type=all").context
         self.assertEqual((page["wins"], page["paid"], page["excluded"], page["unpaid"]), (284, 146, 108, 30))  # external, regional
         self.assertEqual(sum(r["total"] for r in page["rules"]), page["total"]["total"])
         self.assertEqual(sum(r["wins"] * r["amount"] for r in page["rules"]), page["total"]["total"])
-        years = [self.client.get(reverse("incentive") + f"?year={y}").context["total"]["total"] for y in (2025, 2026)]
+        years = [self.client.get(reverse("incentive") + f"?year={y}&type=all").context["total"]["total"] for y in (2025, 2026)]
         self.assertEqual(sum(years), page["total"]["total"])
         one = Program.objects.get(code="PSY")
-        alone = self.client.get(reverse("incentive") + f"?year=all&unit=p-{one.pk}").context["total"]["total"]
+        alone = self.client.get(reverse("incentive") + f"?year=all&type=all&unit=p-{one.pk}").context["total"]["total"]
         self.assertEqual(alone, next(p["total"] for p in page["prodi"] if p["code"] == "PSY"))
 
     def test_raker_workbook(self):

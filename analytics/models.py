@@ -25,6 +25,9 @@ class RuleSettings(models.Model):
     prepare_months = models.PositiveIntegerField(
         "Competitions to prepare for: months ahead", default=2, validators=[MinValueValidator(1), MaxValueValidator(6)]
     )
+    prepare_rate = models.PositiveIntegerField(
+        "Competitions to prepare for: win rate last time of at least (%)", default=50, validators=[MaxValueValidator(100)]
+    )
 
     @classmethod
     def load(cls):

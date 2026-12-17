@@ -20,7 +20,7 @@ from django.views.decorators.http import require_POST
 from accounts.middleware import superadmin_required
 from accounts.models import audit
 from analytics.filters import FilterBar, year_label
-from analytics.incentive import lines, winners
+from analytics.incentive import CATEGORIES, chosen_category, lines, split_category, winners
 from analytics.models import BankAccount, IncentiveSkip, Payout, ReceiptSettings, ReceiptSigners, SemesterDates
 from results.access import load_rows, team_sizes, visible_entries
 
@@ -29,8 +29,6 @@ from .views import download
 from .workbook import accounts_workbook, receipt_workbook
 
 SEMESTERS = [("odd", "Gasal"), ("even", "Genap")]
-# Prodi pay for academic competitions. A win without a category is listed there, so it is never overlooked.
-CATEGORIES = [("academic", "Academic"), ("non", "Non-academic"), ("all", "All")]
 MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
 FIELDS = ("email", "bank", "number", "holder", "whatsapp")
 
@@ -43,9 +41,7 @@ class Sheet:
         self.program = next((p for p in bar.programs if p.pk == bar.filters.program), None)
         self.year = bar.filters.year or (bar.years[0] if bar.years else None)
         self.semester = request.GET.get("semester")
-        self.category = request.GET.get("type")
-        if self.category not in dict(CATEGORIES):
-            self.category = "academic"
+        self.category = chosen_category(request)
         self.wins, self.others = [], []
         if not self.year:
             return
@@ -57,13 +53,7 @@ class Sheet:
                         rank="", scope="", field="", form="", represent="", category="", periode="")  # fmt: skip
         rows = load_rows(request.viewer, whole)
         found = winners(rows, team_sizes({r.proposal_no for r in rows if r.win}))
-        for w in found:
-            if w.semester == self.semester:
-                (self.wins if self.category in ("all", self.category_of(w)) else self.others).append(w)
-
-    @staticmethod
-    def category_of(win):
-        return "non" if (win.members[0].category or "").strip().lower().startswith("non") else "academic"
+        self.wins, self.others = split_category([w for w in found if w.semester == self.semester], self.category)
 
     @property
     def label(self):

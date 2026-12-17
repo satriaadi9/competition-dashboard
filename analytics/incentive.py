@@ -10,6 +10,8 @@ from imports.rebuild import academic_year
 from .models import IncentiveRules, IncentiveSkip, Payout, SemesterDates
 
 KINDS = [("individual", "Individual"), ("team", "Team")]
+# Prodi pay for academic competitions. A win without a category is listed there, so it is never overlooked.
+CATEGORIES = [("academic", "Academic"), ("non", "Non-academic"), ("all", "All")]
 LEVELS = [("dikti", "Dikti"), ("international", "International"), ("national", "National"), ("regional", "Regional")]
 
 
@@ -43,8 +45,23 @@ class Win:
         return [m for m in self.members if m.nim not in self.skipped]
 
     @property
+    def category(self):
+        return "non" if (self.members[0].category or "").strip().lower().startswith("non") else "academic"
+
+    @property
     def programs(self):
         return sorted({m.program for m in self.members})
+
+
+def chosen_category(request):
+    chosen = request.GET.get("type")
+    return chosen if chosen in dict(CATEGORIES) else "academic"
+
+
+def split_category(wins, category):
+    """(wins in the chosen category, the others)"""
+    chosen = [w for w in wins if category in ("all", w.category)]
+    return chosen, [w for w in wins if category not in ("all", w.category)]
 
 
 class _Year:

@@ -7,6 +7,7 @@ from accounts.models import audit
 from analytics.compare import compare
 from analytics.filters import FilterBar
 from analytics.metrics import group, summary
+from analytics.incentive import CATEGORIES
 from analytics.views import incentive_wins, monthly_chart, rank_by_scope, rate_chart, search_entries, tiles
 from results.access import filtered_entries, load_rows
 
@@ -51,9 +52,10 @@ def raker_export(request):
 
 
 def incentive_export(request):
-    bar, wins, _ = incentive_wins(request)
+    bar, wins, _, _, category = incentive_wins(request)
+    kind = "" if category == "academic" else f", {dict(CATEGORIES)[category].lower()}"
     audit(request.user, "export incentive", bar.title())
-    return download(incentive_workbook(wins), f"Incentive {bar.unit_title()}, {bar.title()}")
+    return download(incentive_workbook(wins), f"Incentive {bar.unit_title()}, {bar.title()}{kind}")
 
 
 def data_export(request):
