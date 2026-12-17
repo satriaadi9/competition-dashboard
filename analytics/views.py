@@ -492,7 +492,7 @@ def incentive_wins(request):
 def incentive(request):
     bar, wins, kind = incentive_wins(request)
     prodi = money.per_program(wins)
-    paid = [w for w in wins if w.amount]
+    paid = [w for w in wins if w.amount and w.payees]
     sent = defaultdict(int)
     for line in money.lines(wins):
         if line.payout:
@@ -522,7 +522,7 @@ def incentive(request):
         )  # fmt: skip
     return page(
         request, "analytics/incentive.html", bar, prodi=prodi, total=total, paid=len(paid), wins=len(wins),
-        excluded=sum(w.excluded for w in wins), unpaid=sum(not w.amount and not w.excluded for w in wins), dikti=sum(w.level == "dikti" for w in wins), rules=money.per_rule(paid),
+        excluded=sum(w.excluded for w in wins), skipped=sum(len(w.members) - len(w.payees) for w in wins if w.amount), unpaid=sum(not w.amount and not w.excluded for w in wins), dikti=sum(w.level == "dikti" for w in wins), rules=money.per_rule(paid),
         by_prodi=by_prodi, by_month=by_month, ranks=RANKS[:3], kinds=money.KINDS, kind=kind,
         levels=dict(money.LEVELS), mixed=any(w.size > len(w.members) for w in paid),
         page=Paginator(paid, 50).get_page(request.GET.get("page")),

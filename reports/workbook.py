@@ -135,14 +135,14 @@ def incentive_workbook(wins):
     table = per_program(wins)
     keys = ("individual", "team", "odd", "even", "total")
     rows = [([t["code"], t["faculty"], t["wins"], *(round(t[k]) for k in keys)], None) for t in table]
-    rows.append((["Total", "", sum(w.amount > 0 for w in wins), *(round(sum(t[k] for t in table)) for k in keys)], BOLD))
+    rows.append((["Total", "", sum(w.amount > 0 and bool(w.payees) for w in wins), *(round(sum(t[k] for t in table)) for k in keys)], BOLD))
     sheet("Per prodi", (12, 44, 10, 16, 16, 18, 18, 16),
           ["Prodi", "Faculty", "Wins", "Individual", "Team", "Semester Gasal", "Semester Genap", "Total"], rows, range(3, 8))  # fmt: skip
     kinds, levels = dict(KINDS), dict(LEVELS)
     rows = [
         ([w.proposal_no, m.nim, m.name, m.program, m.faculty, w.name, f"{w.end:%d-%m-%Y}",
           "Gasal" if w.semester == "odd" else "Genap", f"Juara {w.rank}", kinds[w.kind], levels[w.level], w.size, w.amount, round(w.each)], None)
-        for w in wins if w.amount for m in w.members
+        for w in wins if w.amount for m in w.payees
     ]  # fmt: skip
     sheet("Per student", (18, 16, 30, 10, 36, 44, 12, 10, 10, 12, 14, 10, 16, 16),
           ["Proposal No", "NIM", "Name", "Prodi", "Faculty", "Competition", "End date", "Semester", "Result", "Type", "Level",
@@ -205,4 +205,47 @@ def receipt_workbook(document):
     ws.page_setup.fitToHeight = 0
     ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
     ws.print_title_rows = "3:3"
+    _emails(book, document["rows"])
+    return _save(book)
+
+
+def _emails(book, rows):
+    """Second sheet: one cell with every address, ready to paste in the To field, and who has none."""
+    ws = book.create_sheet("Emails")
+    ws.column_dimensions["A"].width, ws.column_dimensions["B"].width, ws.column_dimensions["C"].width = 18, 32, 44
+    people = {r["line"].member.nim: (r["line"].member.name, r["account"]["email"]) for r in rows}
+    cells = [("Copy this cell", BOLD), (", ".join(dict.fromkeys(e for _, e in people.values() if e)), None)]
+    for i, (value, font) in enumerate(cells, start=1):
+        ws.merge_cells(start_row=i, start_column=1, end_row=i, end_column=3)
+        cell = ws.cell(i, 1, value)
+        cell.data_type, cell.alignment = "s", Alignment(wrap_text=True, vertical="top")
+        if font:
+            cell.font = font
+    ws.row_dimensions[2].height = 120
+    for i, values in enumerate([("NIM", "Name", "Email"), *((nim, name, email or "no email") for nim, (name, email) in people.items())], start=4):
+        for c, value in enumerate(values, start=1):
+            cell = ws.cell(i, c, value)
+            cell.data_type, cell.number_format = "s", "@"
+            if i == 4:
+                cell.font = BOLD
+
+
+def accounts_workbook(people, headers):
+    """One row per student to fill in. Every cell is text, so Excel keeps the zero in front of numbers."""
+    book = Workbook()
+    ws = book.active
+    ws.title = "Accounts"
+    for i, (label, width) in enumerate(zip(headers, (16, 32, 10, 36, 14, 20, 32, 18)), start=1):
+        letter = get_column_letter(i)
+        ws.column_dimensions[letter].width = width
+        ws.column_dimensions[letter].number_format = "@"
+        cell = ws.cell(1, i, label)
+        cell.font, cell.fill = BOLD, HEAD_FILL
+    for at, values in enumerate(people, start=2):
+        for i, value in enumerate(values, start=1):
+            cell = ws.cell(at, i, value or None)
+            cell.number_format = "@"
+            if value:
+                cell.data_type = "s"
+    ws.freeze_panes = "D2"
     return _save(book)

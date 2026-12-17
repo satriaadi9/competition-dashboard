@@ -1,0 +1,7 @@
+<section><h2>Fill in with Excel</h2><p class="note">1. Download the list: it has the students {% if sheet.program %}of {{ sheet.program.code }}{% else %}of all prodi{% endif %} and what is already known. 2. Fill in email, bank and WA. 3. Upload it. You see every change before it is saved. An empty cell never erases anything. A Tanda Terima sheet you filled in before also works, as long as it has NIM and the bank columns.</p>
+<div class="actions"><a class="button" href="{% url 'accounts_template' %}{{ query }}">Download list</a>
+<form method="post" enctype="multipart/form-data" class="actions" action="{% url 'accounts_upload' %}{{ query }}">{% csrf_token %}<input type="file" name="file" accept=".xlsx,.xlsm" required aria-label="Excel file with bank accounts"><button>Upload and check</button></form></div></section>
+{% if emails %}<section><h2>Emails to copy</h2><p class="note">Ready to paste in the To or Bcc field. Students who were left out are not in it.</p>
+<div class="grid">{% for e in emails %}<div style="margin-bottom:14px"><label for="emails-{{ forloop.counter }}"><b>{{ e.label }}</b> ({{ e.count }})</label>
+<textarea id="emails-{{ forloop.counter }}" readonly rows="4" style="width:100%">{{ e.text }}</textarea>
+<div class="actions"><button type="button" data-copy="emails-{{ forloop.counter }}"{% if not e.text %} disabled{% endif %}>Copy</button>{% if e.missing %}<details class="small"><summary>{{ e.missing|length }} without email</summary>{{ e.missing|join:", " }}</details>{% endif %}</div></div>{% endfor %}</div></section>{% endif %}

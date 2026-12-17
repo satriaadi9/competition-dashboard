@@ -2,12 +2,12 @@
 
 import re
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 
 from imports.rebuild import academic_year
 
-from .models import IncentiveRules, Payout, SemesterDates
+from .models import IncentiveRules, IncentiveSkip, Payout, SemesterDates
 
 KINDS = [("individual", "Individual"), ("team", "Team")]
 LEVELS = [("dikti", "Dikti"), ("international", "International"), ("national", "National"), ("regional", "Regional")]
@@ -27,6 +27,7 @@ class Win:
     semester: str  # odd or even
     year: int
     excluded: bool = False  # this way of taking part gets no incentive
+    skipped: set = field(default_factory=set)  # NIM left out by hand
 
     @property
     def each(self):
@@ -34,8 +35,12 @@ class Win:
 
     @property
     def share(self):
-        """The part of the members in view."""
-        return self.each * len(self.members)
+        """The part of the members in view. Leaving one out does not raise the part of the others."""
+        return self.each * len(self.payees)
+
+    @property
+    def payees(self):
+        return [m for m in self.members if m.nim not in self.skipped]
 
     @property
     def programs(self):
@@ -63,6 +68,9 @@ def winners(rows, sizes):
     for r in rows:
         if r.win and r.end:
             teams[r.proposal_no].append(r)
+    skips = defaultdict(set)
+    for number, nim in IncentiveSkip.objects.filter(proposal_no__in=list(teams)).values_list("proposal_no", "nim"):
+        skips[number].add(nim)
     for number, members in teams.items():
         r = members[0]
         year = academic_year(r.end)
@@ -75,7 +83,7 @@ def winners(rows, sizes):
         amount = 0 if excluded else y.rules.amount(kind, level, r.rank)
         found.append(Win(
             number, r.competition, r.end, r.rank, kind, level, amount, size, members,
-            "odd" if y.dates.odd_start <= r.end <= y.dates.odd_end else "even", year, excluded,
+            "odd" if y.dates.odd_start <= r.end <= y.dates.odd_end else "even", year, excluded, skips[number],
         ))  # fmt: skip
     return sorted(found, key=lambda w: (-w.end.toordinal(), w.proposal_no))
 
@@ -87,6 +95,7 @@ class Line:
     win: Win
     member: object
     payout: object = None
+    skipped: bool = False
 
     @property
     def key(self):
@@ -105,7 +114,7 @@ def lines(wins):
     """Every student who should receive money, oldest competition first, with the transfer if there was one."""
     paid = [w for w in wins if w.amount]
     done = {(p.proposal_no, p.nim): p for p in Payout.objects.filter(proposal_no__in=[w.proposal_no for w in paid])}
-    found = [Line(w, m, done.get((w.proposal_no, m.nim))) for w in paid for m in w.members]
+    found = [Line(w, m, done.get((w.proposal_no, m.nim)), m.nim in w.skipped) for w in paid for m in w.members]
     return sorted(found, key=lambda x: (x.win.end, x.win.proposal_no, x.member.nim))
 
 
@@ -116,8 +125,9 @@ def per_program(wins):
         for code in w.programs:
             t = table.setdefault(code, {"code": code, "faculty": next(m.faculty for m in w.members if m.program == code),
                                         "wins": 0, "individual": 0, "team": 0, "odd": 0, "even": 0, "total": 0})  # fmt: skip
-            part = w.each * sum(m.program == code for m in w.members)
-            t["wins"] += w.amount > 0
+            count = sum(m.program == code for m in w.payees)
+            part = w.each * count
+            t["wins"] += w.amount > 0 and count > 0
             for key in (w.kind, w.semester, "total"):
                 t[key] += part
     return sorted(table.values(), key=lambda t: (-t["total"], t["code"]))

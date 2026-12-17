@@ -156,6 +156,18 @@ details.step summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 
 .receipt-edit td { vertical-align: middle; }
 .receipt-edit input:not([type=checkbox]) { padding-inline: 6px; }
+.receipt-edit .stack > * { display: block; width: 230px; }
+.receipt-edit .stack > * + * { margin-top: 4px; }
+.receipt-edit .stack > span { display: grid; grid-template-columns: 90px 136px; gap: 4px; }
+.receipt-edit .stack span input { width: 100%; }
+@media screen and (max-width: 1420px) {
+  .receipt-edit .stack > * { width: 164px; }
+  .receipt-edit .stack > span { grid-template-columns: 56px 104px; }
+  .receipt-edit td.nowrap { white-space: normal; }
+}
+::placeholder { color: #767b82; opacity: 1; }
+.receipt-edit tr.out td { background: var(--side); color: var(--ink-2); }
+.receipt-edit tr.out td b { font-weight: 400; text-decoration: line-through; }
 .receipt-title { font-weight: 650; line-height: 1.35; }
 .receipt { max-width: 1250px; }
 .receipt table { font-size: 11.5px; }

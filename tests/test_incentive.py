@@ -11,13 +11,13 @@ from openpyxl import load_workbook
 
 from analytics.incentive import per_program, winners
 from accounts.models import AuditLog, User
-from analytics.models import DEFAULT_AMOUNTS, BankAccount, IncentiveRules, Payout, RuleSettings
+from analytics.models import DEFAULT_AMOUNTS, BankAccount, IncentiveRules, IncentiveSkip, Payout, RuleSettings
 from analytics.recommend import add_months, event_key, to_prepare
 from catalog.models import Program
 from imports.rebuild import rebuild
 from results.access import Row
 
-from .base import import_file, row, simple, superadmin
+from .base import import_file, row, simple, superadmin, workbook
 
 BACKEND = "allauth.account.auth_backends.AuthenticationBackend"
 
@@ -201,9 +201,106 @@ class ReceiptTest(TestCase):
         viewer.scopes.create(program=self.psy)
         self.client.post(reverse("view_as", args=[viewer.pk]))
         for step in ("viewing as", "signed in"):
-            for name in ("receipts", "receipt_print", "receipt_export"):
+            for name in ("receipts", "receipt_print", "receipt_export", "accounts_template"):
                 self.assertEqual(self.client.get(reverse(name) + self.query).status_code, 403, step)
             self.assertEqual(self.save([]).status_code, 403)
+            self.assertEqual(self.client.post(reverse("accounts_upload") + self.query).status_code, 403)
             self.assertNotContains(self.client.get(reverse("incentive")), "0011122233")
             self.client.force_login(viewer, BACKEND)
         self.assertEqual(Payout.objects.count(), 1)
+
+    # --- leaving out
+
+    def leave_out(self, *keys, paid=()):
+        return self.client.post(self.url, {"part": "lines", "line": [f"T1|{self.A}", f"T1|{self.B}", f"T2|{self.A}"],
+                                           "skip": list(keys), "paid": list(paid), "on": "2026-12-01"})  # fmt: skip
+
+    def test_left_out_lines_are_gone_everywhere(self):
+        BankAccount.objects.create(nim=self.A, email="a@example.test")
+        BankAccount.objects.create(nim=self.B, email="b@example.test")
+        self.client.post(self.url, {"part": "lines", "line": [f"T1|{self.B}"], "skip": [f"T1|{self.B}"], "on": "2026-12-01",
+                                    f"email-{self.B}": "b@example.test"})  # fmt: skip
+        rebuild()
+        page = self.client.get(self.url).context
+        self.assertEqual((page["total"], page["skipped"], page["emails"][0]["text"]), (2_500_000, 1, "a@example.test"))
+        self.assertEqual(self.client.get(reverse("incentive")).context["total"]["total"], 3_500_000)  # T1 still 1.000.000 each
+        self.assertEqual(len(self.client.get(reverse("receipt_print") + self.query).context["rows"]), 2)
+        for name in ("receipt_export", "incentive_export", "accounts_template"):
+            book = load_workbook(io.BytesIO(self.client.get(reverse(name) + self.query).content))
+            text = " ".join(str(v) for ws in book for r in ws.iter_rows(values_only=True) for v in r if v is not None)
+            self.assertNotIn(self.B, text, name)
+            self.assertNotIn("b@example.test", text, name)
+        self.leave_out()
+        self.assertFalse(IncentiveSkip.objects.exists())
+
+    def test_cannot_be_transferred_and_left_out(self):
+        self.assertContains(self.leave_out(self.LINE, paid=[self.LINE]), "transferred and left out")
+        self.assertFalse(IncentiveSkip.objects.exists() or Payout.objects.exists())
+
+    def test_emails_in_one_cell(self):
+        for nim, email in ((self.A, "a@example.test"), (self.B, "b@example.test")):
+            BankAccount.objects.create(nim=nim, email=email)
+        ws = load_workbook(io.BytesIO(self.client.get(reverse("receipt_export") + self.query).content))["Emails"]
+        self.assertEqual(ws["A2"].value, "a@example.test, b@example.test")  # A has two wins but is listed once
+
+    # --- Excel with accounts
+
+    def upload(self, rows, headers=("NIM", "Email", "Bank Name", "Account No.", "Account Holder Name", "Nomor WA"), top=None):
+        sheet = workbook(("Any", list(headers), [dict(zip(headers, r)) for r in rows], top), name="accounts.xlsx")
+        return self.client.post(reverse("accounts_upload") + self.query, {"file": sheet})
+
+    def confirm(self, page):
+        return self.client.post(reverse("accounts_upload") + self.query, {"values": page.context["values"]}, follow=True)
+
+    def test_download_fill_in_and_upload(self):
+        BankAccount.objects.create(nim=self.A, number="0011122233", bank="BCA")
+        book = load_workbook(io.BytesIO(self.client.get(reverse("accounts_template") + self.query).content))
+        ws = book.active
+        self.assertEqual([c.value for c in ws["A"]], ["NIM", self.A, self.B])
+        self.assertEqual(ws["F2"].value, "0011122233")
+        for column, value in zip("DEFGH", ("B@Example.test", "BNI", "0099", "Student B", "0800 0001 112")):
+            ws[f"{column}3"] = value
+        ws["F3"] = "0099988877"
+        out = io.BytesIO()
+        book.save(out)
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        page = self.client.post(reverse("accounts_upload") + self.query, {"file": SimpleUploadedFile("a.xlsx", out.getvalue())})
+        self.assertEqual((len(page.context["changes"]), page.context["same"]), (1, 1))
+        self.assertFalse(BankAccount.objects.filter(nim=self.B).exists())  # only checked so far
+        self.confirm(page)
+        b = BankAccount.objects.get(nim=self.B)
+        self.assertEqual((b.email, b.number, b.whatsapp), ("b@example.test", "0099988877", "08000001112"))
+
+    def test_upload_never_erases_and_shows_what_it_replaces(self):
+        BankAccount.objects.create(nim=self.A, number="0011122233", bank="BCA", holder="Student A")
+        page = self.upload([(self.A, None, None, "0011122299", None, None)], top="TANDA TERIMA")
+        self.assertContains(page, "<del class=\"muted\">0011122233</del>")
+        self.confirm(page)
+        a = BankAccount.objects.get()
+        self.assertEqual((a.number, a.bank, a.holder), ("0011122299", "BCA", "Student A"))
+
+    def test_upload_reports_what_it_cannot_trust(self):
+        page = self.upload([
+            (self.A, None, "BCA", "0011122233", None, 8000001111),
+            (self.A, None, "BCA", "0011122244", None, None),  # another number for the same student
+            (self.B, "not an email", None, None, None, None),
+            ("9999999999999", None, "BCA", "12345678", None, None),
+        ])  # fmt: skip
+        text = " ".join(page.context["problems"])
+        for part in ("two different values for Account no.", "email address is not valid", "no student with this NIM"):
+            self.assertIn(part, text)
+        self.confirm(page)
+        a = BankAccount.objects.get()
+        self.assertEqual((a.nim, a.number, a.bank, a.whatsapp), (self.A, "", "BCA", "08000001111"))
+        self.assertIn("zero in front may be lost", " ".join(self.upload([(self.B, None, None, 11122233, None, None)]).context["problems"]))
+
+    def test_bad_uploads(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        url = reverse("accounts_upload") + self.query
+        for data in ({}, {"file": SimpleUploadedFile("a.txt", b"x")}, {"file": SimpleUploadedFile("a.xlsx", b"not a zip")}):
+            self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertContains(self.client.post(url, {"file": SimpleUploadedFile("a.xlsx", b"x")}, follow=True), "not a readable")
+        self.assertEqual(self.client.post(url, {"values": "[1]"}).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 405)

@@ -11,7 +11,7 @@
 <div class="tile"><div class="muted">Semester Genap</div><div class="value">{{ total.even|rp }}</div></div>
 <div class="tile"><div class="muted">Wins with an incentive</div><div class="value">{{ paid }}</div><div class="small muted">of {{ wins }} wins</div></div>
 </div>
-<p class="note">What the winners should receive under the rules, calculated from the results. The semester follows the date the competition ended.{% if excluded %} {{ excluded }} {{ excluded|pluralize:"win has,wins have" }} no incentive because of how the student took part (Represent).{% endif %}{% if unpaid %} {{ unpaid }} {{ unpaid|pluralize:"win has,wins have" }} none because the amount for that level is 0.{% endif %}{% if not dikti %} No win here counts as Dikti{% if viewer.is_superadmin %}; set which competitions do in <a href="{% url 'settings' %}#incentive">Settings</a>{% endif %}.{% endif %}</p>
+<p class="note">What the winners should receive under the rules, calculated from the results. The semester follows the date the competition ended.{% if excluded %} {{ excluded }} {{ excluded|pluralize:"win has,wins have" }} no incentive because of how the student took part (Represent).{% endif %}{% if unpaid %} {{ unpaid }} {{ unpaid|pluralize:"win has,wins have" }} none because the amount for that level is 0.{% endif %}{% if skipped %} {{ skipped }} {{ skipped|pluralize:"student was,times a student was" }} left out by the coordinator.{% endif %}{% if not dikti %} No win here counts as Dikti{% if viewer.is_superadmin %}; set which competitions do in <a href="{% url 'settings' %}#incentive">Settings</a>{% endif %}.{% endif %}</p>
 <div class="grid">
 {% include "_chart.html" with c=by_prodi id="c-prodi" %}
 {% include "_chart.html" with c=by_month id="c-month" %}

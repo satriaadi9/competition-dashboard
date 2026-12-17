@@ -106,6 +106,7 @@ class BankAccount(models.Model):
     number = models.CharField(max_length=30, blank=True)
     holder = models.CharField(max_length=200, blank=True)
     whatsapp = models.CharField(max_length=20, blank=True)
+    email = models.CharField(max_length=254, blank=True)
 
 
 class Payout(models.Model):
@@ -121,6 +122,16 @@ class Payout(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["proposal_no", "nim"], name="paid_once")]
+
+
+class IncentiveSkip(models.Model):
+    """A student the coordinator left out of the incentive for one win."""
+
+    proposal_no = models.CharField(max_length=100)
+    nim = models.CharField(max_length=40)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["proposal_no", "nim"], name="skipped_once")]
 
 
 class ReceiptSettings(models.Model):

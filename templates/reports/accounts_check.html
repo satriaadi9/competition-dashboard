@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Check accounts{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Check the accounts</h1><p class="muted">{{ filename }}. {{ changes|length }} to save, {{ same }} already the same. Nothing is saved yet.</p></div></div>
+{% if problems %}<ul class="messages">{% for p in problems %}<li class="error">{{ p }}</li>{% endfor %}</ul>{% endif %}
+{% if changes %}<form method="post" action="{% url 'accounts_upload' %}{{ query }}">{% csrf_token %}<input type="hidden" name="values" value="{{ values }}">
+<div class="scroll"><table><thead><tr><th>Student</th>{% for l in labels %}<th>{{ l }}</th>{% endfor %}</tr></thead><tbody>
+{% for c in changes %}<tr><td>{{ c.name }}<br><span class="muted small">{{ c.nim }}</span></td>{% for v in c.cells %}<td>{% if v.replaced %}<del class="muted">{{ v.old }}</del><br>{% endif %}{% if v.changed %}<b>{{ v.new }}</b>{% else %}<span class="muted">{{ v.new|default:"–" }}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<p class="note" style="margin-top:8px">Bold is new. Crossed out is what it replaces.</p>
+<p class="actions"><button class="primary">Save {{ changes|length }} accounts</button><a class="button" href="{{ back }}">Cancel</a></p></form>
+{% else %}<p>There is nothing new to save in this file.</p><p><a class="button" href="{{ back }}">Back</a></p>{% endif %}
+{% endblock %}

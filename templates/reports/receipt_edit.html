@@ -1,27 +1,27 @@
 {% extends "base.html" %}
 {% block title %}Receipt {{ sheet.program.code }}{% endblock %}
 {% block content %}
-<div class="top"><div><h1>Receipt {{ sheet.program.code }}</h1><p class="muted">{{ sheet.name }}. {{ total|rp }}, of which {{ sent|rp }} transferred.</p></div>
+<div class="top"><div><h1>Receipt {{ sheet.program.code }}</h1><p class="muted">{{ sheet.name }}. {{ total|rp }}, of which {{ sent|rp }} transferred.{% if skipped %} {{ skipped }} left out.{% endif %}</p></div>
 <div class="actions"><a class="button" href="{{ back }}">All prodi</a></div></div>
 {% include "reports/_receipt_filter.html" %}
 {% if problems %}<ul class="messages">{% for p in problems %}<li class="error">{{ p }}.</li>{% endfor %}<li class="error">Nothing was saved yet. Correct this and save again.</li></ul>{% endif %}
 {% if rows %}
 <form method="post" action="{{ query }}" autocomplete="off">{% csrf_token %}<input type="hidden" name="part" value="lines">
-<div class="scroll"><table class="receipt-edit"><thead><tr><th></th><th>Student</th><th style="min-width:180px">Competition</th><th>Result</th><th class="n">Received</th><th>Bank</th><th>Account no.</th><th>Account holder</th><th>WA</th><th>Transferred</th></tr></thead><tbody>
-{% for r in rows %}{% with x=r.line m=r.line.member a=r.account %}<tr>
+<div class="scroll"><table class="receipt-edit"><thead><tr><th></th><th>Student</th><th style="min-width:150px">Competition</th><th>Result</th><th class="n">Received</th><th>Email and WA</th><th>Bank, account no. and holder</th><th>Transferred</th><th>Leave out</th></tr></thead><tbody>
+{% for r in rows %}{% with x=r.line m=r.line.member a=r.account %}<tr{% if r.out %} class="out"{% endif %}>
 <td class="muted">{{ r.no }}<input type="hidden" name="line" value="{{ x.key }}"></td><td>{{ m.name }}<br><span class="muted small">{{ m.nim }}</span></td><td><a href="{% url 'record' x.win.proposal_no %}">{{ x.win.name }}</a></td><td class="nowrap">Juara {{ x.win.rank }}<br><span class="muted small">{{ m.scope|short }}</span></td><td class="n"><b>{{ x.amount|rp }}</b>{% if x.win.size > 1 %}<br><span class="muted small">{{ x.win.amount|rp }} for {{ x.win.size }}</span>{% endif %}</td>
-{% if r.same_as %}<td colspan="4" class="muted">Same account as line {{ r.same_as }}</td>{% else %}
-<td><input name="bank-{{ m.nim }}" value="{{ a.bank }}" maxlength="60" list="banks" size="7" aria-label="Bank of {{ m.name }}"></td>
-<td><input name="number-{{ m.nim }}" value="{{ a.number }}" maxlength="40" inputmode="numeric" size="14" aria-label="Account number of {{ m.name }}"></td>
-<td><input name="holder-{{ m.nim }}" value="{{ a.holder }}" maxlength="200" size="18" aria-label="Account holder for {{ m.name }}"></td>
-<td><input name="whatsapp-{{ m.nim }}" value="{{ a.whatsapp }}" maxlength="30" inputmode="tel" size="14" aria-label="WA number of {{ m.name }}"></td>{% endif %}
-<td class="nowrap"><label class="check"><input type="checkbox" name="paid" value="{{ x.key }}"{% if r.ticked %} checked{% endif %} aria-label="Transferred to {{ m.name }}, line {{ r.no }}">{% if x.payout %}{{ x.payout.on|day }}{% endif %}</label>{% if x.changed %}<span class="tag bad">{{ x.payout.amount|rp }} was sent</span>{% endif %}</td></tr>{% endwith %}{% endfor %}</tbody></table></div>
+{% if r.same_as %}<td colspan="2" class="muted">Same account as line {{ r.same_as }}</td>{% else %}
+<td class="stack"><input type="email" name="email-{{ m.nim }}" value="{{ a.email }}" maxlength="254" placeholder="Email" aria-label="Email of {{ m.name }}"><input name="whatsapp-{{ m.nim }}" value="{{ a.whatsapp }}" maxlength="30" inputmode="tel" placeholder="WA" aria-label="WA number of {{ m.name }}"></td>
+<td class="stack"><span><input name="bank-{{ m.nim }}" value="{{ a.bank }}" maxlength="60" list="banks" placeholder="Bank" aria-label="Bank of {{ m.name }}"><input name="number-{{ m.nim }}" value="{{ a.number }}" maxlength="40" inputmode="numeric" placeholder="Account no." aria-label="Account number of {{ m.name }}"></span><input name="holder-{{ m.nim }}" value="{{ a.holder }}" maxlength="200" placeholder="Account holder" aria-label="Account holder for {{ m.name }}"></td>{% endif %}
+<td class="nowrap"><label class="check"><input type="checkbox" name="paid" value="{{ x.key }}"{% if r.ticked %} checked{% endif %} aria-label="Transferred to {{ m.name }}, line {{ r.no }}">{% if x.payout %}{{ x.payout.on|day }}{% endif %}</label>{% if x.changed %}<span class="tag bad">{{ x.payout.amount|rp }} was sent</span>{% endif %}</td>
+<td><input type="checkbox" name="skip" value="{{ x.key }}"{% if r.out %} checked{% endif %} aria-label="Leave out {{ m.name }}, line {{ r.no }}"></td></tr>{% endwith %}{% endfor %}</tbody></table></div>
 <datalist id="banks"><option>BCA<option>Mandiri<option>BNI<option>BRI<option>BSI<option>CIMB Niaga<option>Permata<option>Danamon<option>OCBC<option>Jago<option>SeaBank</datalist>
 <p class="actions" style="margin-top:14px"><label>Transfer date for newly ticked lines <input type="date" name="on" value="{{ today|date:'Y-m-d' }}" required></label><button class="primary">Save accounts and transfers</button></p>
-<p class="note">A bank account belongs to the student and is filled in by itself in other semesters. Only superadmins can see it.</p></form>
+<p class="note">A bank account belongs to the student and is filled in by itself in other semesters. Only superadmins can see it. A line that is left out gets no incentive: it is not in the totals, the receipt or the emails, and the others in the team keep the same amount.</p></form>
 {% else %}<p>No incentive for {{ sheet.program.code }} in this semester.</p>{% endif %}
+{% include "reports/_accounts.html" %}
 {% if orphans %}<section><h2>Transferred, but no longer in the results</h2><p class="note">The result was corrected or removed after the transfer.</p><table class="compact"><tbody>{% for p in orphans %}<tr><td>{{ p.proposal_no }}</td><td>{{ p.nim }}</td><td>{{ p.on|day }}</td><td class="n">{{ p.amount|rp }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
-{% if rows %}<section style="margin-top:28px"><h2>Print or download</h2><p class="note">Save your changes first.</p>
+{% if rows %}<section style="margin-top:28px"><h2>Print or download</h2><p class="note">Save your changes first. The Excel has a second sheet, Emails, with all addresses in one cell to copy.</p>
 <form method="get" class="actions" action="{% url 'receipt_print' %}"><input type="hidden" name="year" value="{{ sheet.year }}"><input type="hidden" name="semester" value="{{ sheet.semester }}"><input type="hidden" name="unit" value="p-{{ sheet.program.pk }}">
 <label>Date on the receipt <input type="date" name="date" value="{{ today|date:'Y-m-d' }}"></label><label>Lines <select name="only"><option value="">All</option><option value="open">Not transferred yet</option><option value="sent">Transferred</option></select></label><button>Open for printing</button><button formaction="{% url 'receipt_export' %}">Download as Excel</button></form></section>{% endif %}
 <section><h2>Signatures</h2><p class="note">The first four are for {{ sheet.program.code }} only. Student Affairs and the city are the same for every prodi.</p>

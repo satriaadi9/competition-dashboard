@@ -143,6 +143,12 @@
     const opener = event.target.closest("[data-open]");
     if (opener && !event.metaKey && !event.ctrlKey) { event.preventDefault(); document.getElementById(opener.dataset.open).showModal(); }
     if (event.target.closest("[data-close]")) event.target.closest("dialog").close();
+    const copy = event.target.closest("[data-copy]");
+    if (copy) {
+      const box = document.getElementById(copy.dataset.copy), done = () => { copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy"; }, 2000); };
+      box.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(box.value).then(done, () => {});
+    }
     if (event.target.closest("[data-stay]")) fetch(document.body.dataset.keep).then((r) => { if (r.status === 204) { seen(); idle.close(); } else location.reload(); }, () => {});
   });
 
