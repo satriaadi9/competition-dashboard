@@ -168,12 +168,13 @@ details.step summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 ::placeholder { color: #767b82; opacity: 1; }
 .receipt-edit tr.out td { background: var(--side); color: var(--ink-2); }
 .receipt-edit tr.out td b { font-weight: 400; text-decoration: line-through; }
-.receipt-title { font-weight: 650; line-height: 1.35; }
+.receipt-title { font-weight: 650; font-size: 15px; line-height: 1.4; text-align: center; max-width: none; margin-bottom: 16px; }
 .receipt { max-width: 1250px; }
 .receipt table { font-size: 11.5px; }
 .receipt th, .receipt td { border: 1px solid var(--ink-2); padding: 4px 5px; vertical-align: middle; color: var(--ink); }
 .receipt th, .receipt th:not(.n) { text-align: center; font-size: 11.5px; padding: 5px; }
 .receipt td.n + td:not(.n) { padding-left: 5px; }
+.receipt tr:not(.sum) td:is(:nth-child(1), :nth-child(2), :nth-child(5), :nth-child(6), :nth-child(7), :nth-child(8), :nth-child(11), :nth-child(15)) { text-align: center; }
 .signing { margin-top: 22px; break-inside: avoid; }
 .signers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .signers .space { margin-bottom: 64px; }

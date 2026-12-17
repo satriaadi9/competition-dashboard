@@ -115,7 +115,7 @@ def lines(wins):
     paid = [w for w in wins if w.amount]
     done = {(p.proposal_no, p.nim): p for p in Payout.objects.filter(proposal_no__in=[w.proposal_no for w in paid])}
     found = [Line(w, m, done.get((w.proposal_no, m.nim)), m.nim in w.skipped) for w in paid for m in w.members]
-    return sorted(found, key=lambda x: (x.win.end, x.win.proposal_no, x.member.nim))
+    return sorted(found, key=lambda x: (x.member.name.casefold(), x.member.nim, x.win.end, x.win.proposal_no))
 
 
 def per_program(wins):

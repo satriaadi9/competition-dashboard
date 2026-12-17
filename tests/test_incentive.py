@@ -140,7 +140,7 @@ class ReceiptTest(TestCase):
     def test_lines_and_shares(self):
         rows = self.client.get(self.url).context["rows"]
         self.assertEqual([(r["line"].key, r["line"].amount, r["same_as"]) for r in rows],
-                         [(f"T1|{self.A}", 1_000_000, None), (f"T1|{self.B}", 1_000_000, None), (f"T2|{self.A}", 1_500_000, 1)])  # fmt: skip
+                         [(f"T1|{self.A}", 1_000_000, None), (f"T2|{self.A}", 1_500_000, 1), (f"T1|{self.B}", 1_000_000, None)])  # fmt: skip
         table = self.client.get(reverse("receipts") + "?year=2026&semester=odd").context["table"]
         self.assertEqual({t["program"].code: t["total"] for t in table}, {"PSY": 3_500_000, "VCD": 1_000_000})
         self.assertEqual(self.client.get(reverse("receipts") + "?year=2026&semester=even").context["table"], [])
@@ -194,6 +194,16 @@ class ReceiptTest(TestCase):
         page = self.client.get(reverse("receipts") + f"?year=2026&semester=odd&unit=p-{other.pk}")
         self.assertNotContains(page, "Maker One")
         self.assertContains(page, "Affairs Three")
+
+    def test_transfer_dates_are_printed_only_when_asked(self):
+        self.save([self.LINE])
+        for extra, shown in (("", False), ("&dates=1", True)):
+            page = self.client.get(reverse("receipt_print") + self.query + extra).content.decode()
+            self.assertEqual(("<th>Transferred</th>" in page, "01-12-2026" in page), (shown, shown))
+            ws = load_workbook(io.BytesIO(self.client.get(reverse("receipt_export") + self.query + extra).content)).active
+            self.assertEqual((ws["O3"].value, ws["O4"].value), ("Transferred", "01-12-2026") if shown else (None, None))
+            self.assertEqual(ws["A1"].alignment.horizontal, "center")
+            self.assertIn("A1:O1" if shown else "A1:N1", [str(r) for r in ws.merged_cells.ranges])
 
     def test_only_superadmins(self):
         self.save([self.LINE])

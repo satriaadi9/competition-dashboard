@@ -173,11 +173,11 @@ def receipt_workbook(document):
         if fmt:
             cell.number_format = fmt
 
-    ws.merge_cells("A1:D1")
-    put(1, 1, "\n".join(document["title"]), font=BOLD)
-    ws.row_dimensions[1].height = 62
     head = ["No", "NIM", "Nama Mahasiswa", "Competition Name", "Level", "Participation", "Status", "# of Team Members", "Max. Rp / team",
-            "Received Total", "Bank Name", "Account No.", "Account Holder Name", "Nomor WA", "Transferred"]  # fmt: skip
+            "Received Total", "Bank Name", "Account No.", "Account Holder Name", "Nomor WA", *(["Transferred"] if document["dates"] else [])]  # fmt: skip
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(head))
+    put(1, 1, "\n".join(document["title"]), centre, Font(bold=True, size=13))
+    ws.row_dimensions[1].height = 78
     for i, (label, width) in enumerate(zip(head, (5, 16, 26, 36, 14, 13, 16, 10, 14, 14, 12, 17, 26, 18, 13)), start=1):
         put(3, i, label, centre, BOLD, box)
         ws.column_dimensions[get_column_letter(i)].width = width
@@ -188,8 +188,8 @@ def receipt_workbook(document):
         x, a = r["line"], r["account"]
         values = [r["no"], x.member.nim, x.member.name, x.win.name, x.member.scope, dict(KINDS)[x.win.kind], f"Juara {x.win.rank}", x.win.size,
                   x.win.amount, x.amount, a["bank"], a["number"], a["holder"], a["whatsapp"], f"{x.payout.on:%d-%m-%Y}" if x.payout else ""]  # fmt: skip
-        for i, value in enumerate(values, start=1):
-            put(at, i, value, centre if i in (1, 5, 8, 11, 15) else middle, None, box, '"Rp"#,##0' if i in (9, 10) else None)
+        for i, value in enumerate(values[: len(head)], start=1):
+            put(at, i, value, centre if i in (1, 2, 5, 6, 7, 8, 11, 15) else middle, None, box, '"Rp"#,##0' if i in (9, 10) else None)
         ws.row_dimensions[at].height = 32
     at += 1
     put(at, 9, "Total", middle, BOLD, box)

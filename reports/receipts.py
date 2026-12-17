@@ -336,7 +336,7 @@ def _document(request):
         shown = [x for x in shown if bool(x.payout) == (only == "sent")]
     signers, shared = ReceiptSigners.of(sheet.program), ReceiptSettings.load()
     return {
-        "sheet": sheet, "rows": _rows(shown), "total": sum(x.amount for x in shown),
+        "sheet": sheet, "rows": _rows(shown), "dates": request.GET.get("dates") == "1", "total": sum(x.amount for x in shown),
         "title": ["TANDA TERIMA DANA APRESIASI", "PEMENANG LOMBA / KOMPETISI", f"PRODI {sheet.program.code}", sheet.name.upper()],
         "place": f"{shared.city}, {date.day} {MONTHS[date.month - 1]} {date.year}",
         "signatures": [("Dibuat oleh,", signers.maker_name, signers.maker_title), ("Disetujui oleh,", signers.head_name, signers.head_title),
